@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>약술형 논술 국어 어휘집 — 표지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #e9e9e9; font-family: 'Noto Sans KR', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover {
+    width: 210mm; height: 297mm; margin: 10mm auto;
+    background: linear-gradient(160deg, #fff7d6 0%, #ffe3ec 55%, #e3f1ff 100%);
+    color: #1d2340; position: relative; overflow: hidden;
+    padding: 16mm 15mm 13mm; display: flex; flex-direction: column;
+    box-shadow: 0 6px 30px rgba(0,0,0,.18);
+  }
+  @media print { body { background: none; } .cover { margin: 0; box-shadow: none; } }
+
+  /* 배경 장식 동그라미 */
+  .dot { position: absolute; border-radius: 50%; pointer-events: none; }
+  .d1 { width: 90mm; height: 90mm; background: #ffd84d; right: -30mm; top: -28mm; opacity: .55; }
+  .d2 { width: 46mm; height: 46mm; background: #ff8fb1; left: -16mm; top: 92mm; opacity: .35; }
+  .d3 { width: 70mm; height: 70mm; background: #7cc8ff; right: -24mm; bottom: 30mm; opacity: .3; }
+  .cover > *:not(.dot) { position: relative; }
+
+  .top { display: flex; justify-content: space-between; align-items: center; font-size: 11pt; font-weight: 700; }
+  .badge { background: #ff4f7b; color: #fff; padding: 2mm 4.5mm; border-radius: 10mm; }
+  .top .year { color: #5b6390; }
+
+  .title { margin-top: 10mm; }
+  .cover > .stamp {
+    position: absolute; right: 12mm; top: 32mm; transform: rotate(10deg); z-index: 2;
+    width: 48mm; height: 48mm; border-radius: 50%;
+    background: #1d2340; color: #fff; border: 1.5mm solid #fff;
+    box-shadow: 0 0 0 1mm #ff4f7b, 0 3mm 6mm rgba(29,35,64,.25);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .stamp .s-top { font-size: 9.5pt; font-weight: 700; color: #ffd84d; letter-spacing: .05em; }
+  .stamp .s-main { font-family: 'Black Han Sans', sans-serif; font-size: 21pt; line-height: 1.1; margin: 1mm 0; white-space: nowrap; }
+  .stamp .s-bot { font-size: 9pt; font-weight: 700; color: #ff8fb1; }
+  .title .kicker { display: inline-block; font-size: 13.5pt; font-weight: 900; color: #ff4f7b; }
+  .subj {
+    display: inline-block; background: #1d2340; color: #ffd84d;
+    font-family: 'Black Han Sans'; font-weight: 400; font-size: 14pt;
+    padding: 1mm 3.5mm; border-radius: 2mm; margin-right: 3mm; vertical-align: middle;
+  }
+  .title h1 {
+    font-family: 'Black Han Sans', sans-serif; font-weight: 400;
+    font-size: 56pt; line-height: 1.05; margin-top: 2mm; color: #1d2340;
+  }
+  .title h1 em {
+    font-style: normal;
+    background: linear-gradient(transparent 58%, #ffd84d 58%);
+    padding: 0 1mm;
+  }
+  .title p { margin-top: 4mm; font-size: 12pt; color: #4a5175; font-weight: 700; }
+
+  .slogans { margin-top: 10mm; display: flex; flex-direction: column; gap: 4.5mm; flex: 1; }
+  .slogan {
+    display: flex; align-items: center; gap: 6mm;
+    border-radius: 6mm; padding: 0 8mm; flex: 1;
+    font-family: 'Black Han Sans', sans-serif; font-size: 44pt; line-height: 1; color: #fff;
+    box-shadow: 0 2mm 0 rgba(29,35,64,.12);
+  }
+  .slogan .num {
+    font-family: 'Noto Sans KR'; font-weight: 900; font-size: 13pt;
+    width: 13mm; height: 13mm; border-radius: 50%; background: #fff;
+    display: grid; place-items: center; flex: none;
+  }
+  .slogan .go { margin-left: auto; font-size: 30pt; }
+  .s1 { background: linear-gradient(90deg, #ff4f7b, #ff8a65); }   .s1 .num { color: #ff4f7b; }
+  .s2 { background: linear-gradient(90deg, #ffb400, #ffd84d); color: #1d2340; } .s2 .num { color: #e09a00; }
+  .s3 { background: linear-gradient(90deg, #12b886, #63d8a8); }   .s3 .num { color: #12b886; }
+  .s4 { background: linear-gradient(90deg, #3b7bff, #7cc8ff); }   .s4 .num { color: #3b7bff; }
+
+  .bottom {
+    margin-top: 9mm; padding-top: 5mm; border-top: .5mm dashed rgba(29,35,64,.3);
+    display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  .bottom .desc { font-size: 10.5pt; color: #4a5175; line-height: 1.6; }
+  .bottom .desc b { color: #ff4f7b; }
+  .bottom .academy { font-family: 'Black Han Sans'; font-size: 20pt; text-align: right; }
+  .bottom .academy small { display: block; font-family: 'Noto Sans KR'; font-size: 9.5pt; color: #5b6390; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="cover">
+    <span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span>
+
+    <div class="top">
+      <span class="badge">약술형 논술 대비</span>
+      <span class="year">2028학년도 수시 대비</span>
+    </div>
+
+    <div class="stamp">
+      <span class="s-top">SMALL CLASS</span>
+      <span class="s-main">소수정예<br>밀착 수업</span>
+      <span class="s-bot">1:1 첨삭 관리</span>
+    </div>
+
+    <div class="title">
+      <div class="kicker"><span class="subj">국어</span>교과서 개념어로 쓰는 답안</div>
+      <h1>약술형 논술<br><em>국어 어휘집</em></h1>
+      <p>문학 · 독서 · 문법 핵심 개념어를 정확한 문장으로 쓰는 연습</p>
+    </div>
+
+    <div class="slogans">
+      <div class="slogan s1"><span class="num">01</span>인서울 가자<span class="go">→</span></div>
+      <div class="slogan s2"><span class="num">02</span>4년제 가자<span class="go">→</span></div>
+      <div class="slogan s3"><span class="num">03</span>간호대 가자<span class="go">→</span></div>
+      <div class="slogan s4"><span class="num">04</span>약술형으로 가자<span class="go">→</span></div>
+    </div>
+
+    <div class="bottom">
+      <div class="desc"><b>소수정예 밀착 수업</b>으로 한 명 한 명 답안을 끝까지 봐 드립니다.<br>내신 3~6등급도 도전하는 약술형 논술, 어휘부터 잡으세요.</div>
+      <div class="academy"><small>약술형 논술반</small>압구정 소수서원</div>
+    </div>
+  </div>
+</body>
+</html>

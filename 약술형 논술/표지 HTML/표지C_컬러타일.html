@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>약술형 논술 국어 어휘집 — 표지 C (컬러 타일)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #e9e9e9; font-family: 'Noto Sans KR', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover {
+    width: 210mm; height: 297mm; margin: 10mm auto; background: #fff; color: #222;
+    display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; position: relative;
+    box-shadow: 0 6px 30px rgba(0,0,0,.18);
+  }
+  @media print { body { background: none; } .cover { margin: 0; box-shadow: none; } }
+
+  .head { padding: 15mm 15mm 9mm; position: relative; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: 10.5pt; font-weight: 700; color: #777; }
+  .pill { background: #ff5c8a; color: #fff; padding: 1.6mm 4mm; border-radius: 10mm; }
+  .head h1 { font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 52pt; line-height: 1.05; margin-top: 7mm; }
+  .head h1 .k { display: inline-block; background: #7b5cff; color: #fff; padding: 0 3mm; border-radius: 3mm; transform: rotate(-2deg); }
+  .head p { margin-top: 3mm; font-size: 12pt; font-weight: 700; color: #555; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4mm; padding: 0 15mm; }
+  .tile {
+    border-radius: 7mm; padding: 8mm 7mm; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    font-family: 'Black Han Sans', sans-serif; color: #fff;
+  }
+  .tile .n { position: absolute; top: 5mm; left: 7mm; font-family: 'Noto Sans KR'; font-weight: 900; font-size: 12pt; opacity: .85; }
+  .tile .big { font-size: 46pt; line-height: 1; }
+  .tile .go { font-size: 30pt; line-height: 1.1; }
+  .tile::after { content: ""; position: absolute; right: -14mm; top: -14mm; width: 40mm; height: 40mm; border-radius: 50%; background: rgba(255,255,255,.22); }
+  .t1 { background: #ff5c8a; }
+  .t2 { background: #ffc61a; color: #2a2a2a; }
+  .t3 { background: #19c39c; }
+  .t4 { background: #3d8bff; }
+  .t4 .big { font-size: 40pt; }
+
+  .stamp {
+    position: absolute; right: 13mm; top: 30mm; z-index: 2; transform: rotate(8deg);
+    width: 46mm; height: 46mm; border-radius: 50%; background: #ffc61a; color: #222;
+    border: 1.2mm dashed #222; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .stamp b { font-family: 'Black Han Sans'; font-weight: 400; font-size: 21pt; line-height: 1.12; white-space: nowrap; }
+  .stamp span { font-size: 9pt; font-weight: 900; margin-top: 1mm; }
+
+  .foot { margin-top: 6mm; background: #222; color: #fff; padding: 7mm 15mm; display: flex; justify-content: space-between; align-items: center; }
+  .foot .desc { font-size: 10.5pt; line-height: 1.6; color: #ccc; }
+  .foot .desc b { color: #ffc61a; }
+  .foot .academy { font-family: 'Black Han Sans'; font-size: 20pt; text-align: right; }
+  .foot .academy small { display: block; font-family: 'Noto Sans KR'; font-size: 9.5pt; font-weight: 700; color: #aaa; }
+</style>
+</head>
+<body>
+  <div class="cover">
+    <div class="head">
+      <div class="row"><span class="pill">약술형 논술 대비</span><span>2028학년도 수시 대비</span></div>
+      <h1>약술형 논술<br><span class="k">국어</span> 어휘집</h1>
+      <p>문학 · 독서 · 문법 핵심 개념어를 정확한 문장으로</p>
+      <div class="stamp"><b>소수정예<br>밀착 수업</b><span>1:1 첨삭 관리</span></div>
+    </div>
+
+    <div class="tiles">
+      <div class="tile t1"><span class="n">GOAL 01</span><span class="big">인서울</span><span class="go">가자!</span></div>
+      <div class="tile t2"><span class="n">GOAL 02</span><span class="big">4년제</span><span class="go">가자!</span></div>
+      <div class="tile t3"><span class="n">GOAL 03</span><span class="big">간호대</span><span class="go">가자!</span></div>
+      <div class="tile t4"><span class="n">GOAL 04</span><span class="big">약술형으로</span><span class="go">가자!</span></div>
+    </div>
+
+    <div class="foot">
+      <div class="desc"><b>소수정예 밀착 수업</b>으로 한 명 한 명 답안을 끝까지 봐 드립니다.<br>내신 3~6등급도 도전하는 약술형 논술, 어휘부터 잡으세요.</div>
+      <div class="academy"><small>약술형 논술반</small>압구정 소수서원</div>
+    </div>
+  </div>
+</body>
+</html>
