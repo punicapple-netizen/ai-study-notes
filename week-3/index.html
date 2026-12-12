@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3주차 페이지</title>
+  <style>
+    body {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 48px 20px;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      line-height: 1.7;
+      color: #fff;
+      background: #c81e1e;
+      word-break: keep-all;
+    }
+    h1 { margin: 0 0 8px; font-size: 2rem; line-height: 1.3; }
+    h2 { margin: 40px 0 8px; font-size: 1.3rem; }
+    .subtitle { margin: 0; color: #ffe3e3; }
+    header { padding-bottom: 24px; border-bottom: 1px solid #e88; }
+    footer { margin-top: 48px; color: #ffe3e3; font-size: 0.9rem; }
+    button { margin-top: 24px; padding: 12px 24px; border: 0; border-radius: 8px; background: #fff; color: #c81e1e; font: inherit; font-weight: bold; cursor: pointer; }
+    button:hover { background: #ffe3e3; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>제목을 입력하세요</h1>
+    <p class="subtitle">부제목이나 한 줄 소개를 입력하세요</p>
+  </header>
+
+  <main>
+    <h2>첫 번째 소제목</h2>
+    <p>여기에 본문 내용을 입력하세요. 문단을 나누고 싶으면 p 태그를 하나 더 추가하면 됩니다.</p>
+
+    <h2>두 번째 소제목</h2>
+    <p>목록이 필요하면 아래처럼 쓸 수 있습니다.</p>
+    <ul>
+      <li>첫 번째 항목</li>
+      <li>두 번째 항목</li>
+      <li>세 번째 항목</li>
+    </ul>
+
+    <button type="button" id="alertButton">눌러보세요</button>
+  </main>
+
+  <footer>
+    <p>3주차</p>
+  </footer>
+
+  <script>
+    document.getElementById("alertButton").addEventListener("click", function () {
+      alert("버튼을 눌렀습니다!");
+    });
+  </script>
+</body>
+</html>
