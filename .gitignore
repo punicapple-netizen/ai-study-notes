@@ -24,3 +24,6 @@ $RECYCLE.BIN/
 # 비밀 정보
 .env
 .env.*
+
+# Node.js
+node_modules/
