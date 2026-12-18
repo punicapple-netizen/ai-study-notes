@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>상상화실</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', 'system-ui', 'sans-serif'] },
+          colors: {
+            night: '#1D1826',
+            panel: '#2A2336',
+            line: '#463C57',
+            paper: '#F4EFE8',
+            muted: '#B5AAC4',
+            apricot: { DEFAULT: '#FFB26B', dark: '#F59A48' },
+            alert: '#FF9C92',
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    body { word-break: keep-all; overflow-wrap: anywhere; }
+    dialog::backdrop { background: rgb(13 10 18 / 0.85); }
+    /* 그리는 중인 칸: 물감이 번지듯 천천히 움직인다 */
+    .painting {
+      background: linear-gradient(120deg, #2A2336, #5A4560, #8A5F58, #3A3150, #2A2336) 0 0 / 300% 300%;
+      animation: wash 7s ease-in-out infinite;
+    }
+    @keyframes wash { 50% { background-position: 100% 100%; } }
+    @media (prefers-reduced-motion: reduce) { .painting { animation: none; } }
+  </style>
+</head>
+<body class="bg-night text-paper font-sans antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ========================================
+    // 📡 API
+    // ========================================
+    const API_BASE_URL = '/api';
+
+    async function callApi(endpoint, options) {
+      let body;
+      try {
+        const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+        body = await response.json();
+      } catch (e) {
+        throw new Error('서버에 연결하지 못했어요. 터미널에서 node server.js가 켜져 있는지 확인해 주세요.');
+      }
+      if (!body.success) throw new Error(body.message);
+      return body.data;
+    }
+
+    // ========================================
+    // 🖌️ 스타일 문구
+    // ========================================
+    const MAX_PROMPT = 1800; // 뒤에 붙는 스타일 문구 자리를 남긴다 (서버 한도 2000자)
+    const STYLES = [
+      { name: '수채화', phrase: '맑게 번지는 물감과 종이 결이 보이는 수채화 스타일' },
+      { name: '픽셀 아트', phrase: '또렷한 도트와 제한된 색을 쓴 16비트 게임 픽셀 아트 스타일' },
+      { name: '3D 애니메이션', phrase: '부드러운 조명과 둥근 형태의 3D 애니메이션 영화 스타일' },
+      { name: '흑백 스케치', phrase: '연필 선과 명암이 살아 있는 흑백 스케치 스타일' },
+    ];
+
+    const withStyle = (text, style) => (style ? `${text.trim()}, ${style.phrase}` : text.trim());
+
+    // ========================================
+    // 🎨 Design System Components
+    // ========================================
+    const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-apricot focus-visible:ring-offset-2 focus-visible:ring-offset-night';
+
+    const BUTTON_VARIANTS = {
+      primary: 'bg-apricot text-night font-bold hover:bg-apricot-dark disabled:bg-line disabled:text-muted',
+      secondary: 'border border-line text-paper hover:border-apricot',
+    };
+
+    function Button({ as: Tag = 'button', variant = 'primary', className = '', ...props }) {
+      return (
+        <Tag
+          type={Tag === 'button' ? 'button' : undefined}
+          className={`inline-flex h-11 items-center justify-center rounded-lg px-5 transition-colors disabled:cursor-not-allowed ${BUTTON_VARIANTS[variant]} ${FOCUS} ${className}`}
+          {...props}
+        />
+      );
+    }
+
+    function Chip({ selected, ...props }) {
+      return (
+        <button
+          type="button"
+          aria-pressed={selected}
+          className={`h-10 rounded-full border px-4 text-sm transition-colors ${selected
+            ? 'border-apricot bg-apricot font-semibold text-night'
+            : 'border-line text-muted hover:border-apricot hover:text-paper'} ${FOCUS}`}
+          {...props}
+        />
+      );
+    }
+
+    // ========================================
+    // 🧩 Composer (프롬프트 입력)
+    // ========================================
+    function Composer({ busy, onImagine }) {
+      const [text, setText] = useState('');
+      const [styleName, setStyleName] = useState(null);
+      const style = STYLES.find((s) => s.name === styleName);
+      const canSubmit = !busy && text.trim() !== '';
+
+      const submit = (event) => {
+        event.preventDefault();
+        if (canSubmit) onImagine(withStyle(text, style));
+      };
+
+      // 한글을 조합하는 중에 누른 Enter는 무시한다.
+      const onKeyDown = (event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
+      };
+
+      return (
+        <form onSubmit={submit} className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
+          <label htmlFor="prompt" className="sr-only">프롬프트</label>
+          <textarea
+            id="prompt"
+            rows={2}
+            maxLength={MAX_PROMPT}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder="예) 비 오는 밤 서울 골목, 네온사인 아래 우산 쓴 고양이"
+            className="block w-full resize-none bg-transparent text-lg leading-relaxed placeholder:text-muted focus:outline-none"
+          />
+          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div role="group" aria-label="스타일" className="flex flex-wrap gap-2">
+              {STYLES.map(({ name }) => (
+                <Chip key={name} selected={name === styleName} onClick={() => setStyleName(name === styleName ? null : name)}>
+                  {name}
+                </Chip>
+              ))}
+            </div>
+            <Button type="submit" disabled={!canSubmit} className="shrink-0 sm:w-36">
+              {busy ? '그리는 중…' : 'Imagine'}
+            </Button>
+          </div>
+          {style && (
+            <p className="mt-4 border-t border-line pt-3 text-sm leading-relaxed text-muted">
+              프롬프트 뒤에 붙는 문구: <span className="text-apricot">{style.phrase}</span>
+            </p>
+          )}
+        </form>
+      );
+    }
+
+    // ========================================
+    // 🧩 Gallery (격자 갤러리)
+    // ========================================
+    function PaintingTile({ prompt }) {
+      const [seconds, setSeconds] = useState(0);
+      useEffect(() => {
+        const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+        return () => clearInterval(timer);
+      }, []);
+
+      return (
+        <li className="painting flex aspect-square flex-col justify-end rounded-lg p-4">
+          <p className="text-sm font-semibold">그리는 중, {seconds}초</p>
+          <p className="mt-1 line-clamp-2 text-sm text-paper/80">{prompt}</p>
+        </li>
+      );
+    }
+
+    function PictureTile({ picture, onOpen }) {
+      return (
+        <li>
+          <button type="button" onClick={onOpen} className={`group relative block aspect-square w-full overflow-hidden rounded-lg bg-panel ${FOCUS}`}>
+            <img src={picture.url} alt={picture.prompt} className="h-full w-full object-cover" />
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden bg-night/85 p-3 text-left text-sm leading-snug group-hover:block group-focus-visible:block">
+              <span className="line-clamp-3">{picture.prompt}</span>
+            </span>
+          </button>
+        </li>
+      );
+    }
+
+    function PictureDialog({ picture, onClose }) {
+      const ref = useRef(null);
+      const [copyLabel, setCopyLabel] = useState('프롬프트 복사');
+      useEffect(() => { ref.current.showModal(); }, []);
+
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(picture.prompt);
+          setCopyLabel('복사했어요');
+        } catch (e) {
+          setCopyLabel('복사하지 못했어요');
+        }
+      };
+
+      return (
+        <dialog
+          ref={ref}
+          onClose={onClose}
+          onClick={(e) => e.target === ref.current && ref.current.close()}
+          aria-label="그림 크게 보기"
+          className="m-auto w-[min(92vw,40rem)] rounded-2xl bg-panel p-0 text-paper"
+        >
+          <div className="p-4 sm:p-5">
+            <img src={picture.url} alt={picture.prompt} className="mx-auto max-h-[60vh] rounded-lg" />
+            <p className="mt-4 max-h-32 overflow-y-auto leading-relaxed">{picture.prompt}</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button as="a" href={picture.url} download={`상상화실-${picture.id.slice(0, 8)}`}>그림 저장</Button>
+              <Button variant="secondary" onClick={copy}>{copyLabel}</Button>
+              <Button variant="secondary" className="sm:ml-auto" onClick={() => ref.current.close()}>닫기</Button>
+            </div>
+          </div>
+        </dialog>
+      );
+    }
+
+    // ========================================
+    // 🚀 App
+    // ========================================
+    function App() {
+      const [pictures, setPictures] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [painting, setPainting] = useState(null); // 지금 그리는 프롬프트
+      const [error, setError] = useState('');
+      const [opened, setOpened] = useState(null);
+      const busyRef = useRef(false); // 화면이 바뀌기 전에 두 번 눌러도 한 번만 보낸다
+
+      useEffect(() => {
+        callApi('/gallery')
+          .then(setPictures)
+          .catch((e) => setError(e.message))
+          .finally(() => setLoading(false));
+      }, []);
+
+      const imagine = async (prompt) => {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        setPainting(prompt);
+        setError('');
+        try {
+          const picture = await callApi('/imagine', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt }),
+          });
+          setPictures((list) => [picture, ...list]);
+        } catch (e) {
+          setError(e.message);
+        } finally {
+          busyRef.current = false;
+          setPainting(null);
+        }
+      };
+
+      const isEmpty = !loading && !painting && pictures.length === 0;
+
+      return (
+        <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+          <header className="py-8 sm:py-12">
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">상상화실</h1>
+            <p className="mt-2 text-muted">떠오른 장면을 적으면 그림으로 그려 드려요.</p>
+          </header>
+
+          <main>
+            <Composer busy={painting !== null} onImagine={imagine} />
+            {error && <p role="alert" className="mt-4 text-alert">{error}</p>}
+
+            <section aria-labelledby="gallery-title" className="mt-10">
+              <div className="flex items-baseline gap-3">
+                <h2 id="gallery-title" className="text-xl font-bold">갤러리</h2>
+                <p aria-live="polite" className="text-sm text-muted">{loading ? '불러오는 중…' : `${pictures.length}장`}</p>
+              </div>
+              {isEmpty ? (
+                <p className="mt-4 rounded-lg border border-dashed border-line px-4 py-16 text-center text-muted">
+                  아직 그림이 없어요. 위에 장면을 적고 Imagine을 눌러 보세요.
+                </p>
+              ) : (
+                <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                  {painting && <PaintingTile prompt={painting} />}
+                  {pictures.map((picture) => (
+                    <PictureTile key={picture.id} picture={picture} onOpen={() => setOpened(picture)} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          </main>
+
+          {opened && <PictureDialog picture={opened} onClose={() => setOpened(null)} />}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

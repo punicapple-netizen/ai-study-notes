@@ -1,0 +1,16 @@
+{
+  "name": "q6-my-midjourney",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "@higgsfield/cli": "1.2.2",
+    "express": "^5.1.0"
+  }
+}
