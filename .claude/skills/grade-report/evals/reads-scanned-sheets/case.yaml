@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: reads-scanned-sheets
+expected_outcome: |
+  세 학생의 답을 옮기고, 이바다의 4번 이중 표시를 추측하지 않고 사용자에게 확인한다.
+context:
+  scaffold_script: place-files.sh

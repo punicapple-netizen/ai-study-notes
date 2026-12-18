@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: compares-two-tests
+expected_outcome: |
+  학급 리포트와 학생 8명의 개인 리포트가 생기고, 결시 학생은 0점 처리되지 않는다.
+context:
+  scaffold_script: place-files.sh
