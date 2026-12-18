@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>더치페이 계산기</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', 'system-ui', 'sans-serif'] },
+          colors: {
+            table: '#DCE5DF',
+            ink: '#1C2B25',
+            muted: '#566860',
+            line: '#C3D0C8',
+            pine: { DEFAULT: '#17614A', dark: '#104836', light: '#E6F0EB' },
+            stamp: '#B8321F',
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    body { word-break: keep-all; overflow-wrap: anywhere; }
+    /* 영수증 아래쪽 톱니 모양 */
+    .receipt-edge {
+      height: 10px;
+      background: linear-gradient(135deg, #fff 50%, transparent 50%) 0 0 / 14px 10px repeat-x,
+                  linear-gradient(225deg, #fff 50%, transparent 50%) 0 0 / 14px 10px repeat-x;
+    }
+  </style>
+</head>
+<body class="bg-table text-ink font-sans antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // ========================================
+    // 🧮 계산 로직
+    // ========================================
+    const STORAGE_KEY = 'dutch-pay-v1';
+    const EMPTY_STATE = { people: [], expenses: [], unit: 1 };
+
+    const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const won = (n) => `${n.toLocaleString('ko-KR')}원`;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Array.isArray(saved.people) && Array.isArray(saved.expenses)) {
+          return { ...EMPTY_STATE, ...saved };
+        }
+      } catch (e) { /* 저장된 값을 읽을 수 없으면 새로 시작 */ }
+      return EMPTY_STATE;
+    }
+
+    // 1인당 금액은 정산 단위로 내림하고, 남는 끝전은 결제한 사람이 부담한다.
+    function shareOf(expense, unit) {
+      return Math.floor(expense.amount / expense.sharerIds.length / unit) * unit;
+    }
+
+    // 받을 돈(+) / 보낼 돈(-)을 모은 뒤, 큰 금액끼리 짝지어 송금 횟수를 줄인다.
+    function settle({ people, expenses, unit }) {
+      const balance = Object.fromEntries(people.map((p) => [p.id, 0]));
+      expenses.forEach((e) => {
+        const share = shareOf(e, unit);
+        e.sharerIds.forEach((id) => {
+          balance[id] -= share;
+          balance[e.payerId] += share;
+        });
+      });
+
+      const pick = (sign) => people
+        .map((p) => ({ id: p.id, left: balance[p.id] * sign }))
+        .filter((x) => x.left > 0)
+        .sort((a, b) => b.left - a.left);
+      const receivers = pick(1);
+      const senders = pick(-1);
+
+      const transfers = [];
+      let r = 0;
+      let s = 0;
+      while (r < receivers.length && s < senders.length) {
+        const amount = Math.min(receivers[r].left, senders[s].left);
+        transfers.push({ from: senders[s].id, to: receivers[r].id, amount });
+        receivers[r].left -= amount;
+        senders[s].left -= amount;
+        if (receivers[r].left === 0) r += 1;
+        if (senders[s].left === 0) s += 1;
+      }
+      return { balance, transfers };
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        return ok;
+      }
+    }
+
+    // ========================================
+    // 🎨 Design System Components
+    // ========================================
+    const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2';
+
+    function Button({ variant = 'primary', size = 'md', type = 'button', className = '', ...props }) {
+      const variants = {
+        primary: 'bg-pine text-white hover:bg-pine-dark',
+        secondary: 'bg-white text-ink border border-line hover:border-pine hover:text-pine',
+        danger: 'bg-stamp text-white hover:brightness-90',
+        ghost: 'text-muted hover:text-ink hover:bg-pine-light',
+      };
+      const sizes = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4', lg: 'h-12 px-5 text-lg' };
+      return (
+        <button
+          type={type}
+          className={`inline-flex items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-40 disabled:pointer-events-none ${FOCUS} ${variants[variant]} ${sizes[size]} ${className}`}
+          {...props}
+        />
+      );
+    }
+
+    function Input({ id, label, error, suffix, className = '', inputClassName = '', ...props }) {
+      return (
+        <div className={className}>
+          <label htmlFor={id} className="block text-sm font-semibold mb-1.5">{label}</label>
+          <div className="relative">
+            <input
+              id={id}
+              autoComplete="off"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${id}-error` : undefined}
+              className={`w-full h-11 rounded-lg border bg-white px-3 placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-pine ${error ? 'border-stamp' : 'border-line'} ${suffix ? 'pr-9' : ''} ${inputClassName}`}
+              {...props}
+            />
+            {suffix && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted">{suffix}</span>}
+          </div>
+          {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-stamp">{error}</p>}
+        </div>
+      );
+    }
+
+    function Select({ id, label, className = '', children, ...props }) {
+      return (
+        <div className={className}>
+          <label htmlFor={id} className="block text-sm font-semibold mb-1.5">{label}</label>
+          <select id={id} className="w-full h-11 rounded-lg border border-line bg-white px-3 focus:outline-none focus:ring-2 focus:ring-pine" {...props}>
+            {children}
+          </select>
+        </div>
+      );
+    }
+
+    function Card({ title, aside, className = '', children }) {
+      return (
+        <section className={`bg-white rounded-2xl p-5 sm:p-6 ${className}`}>
+          <div className="flex items-baseline justify-between gap-3 mb-4">
+            <h2 className="text-lg font-bold">{title}</h2>
+            {aside && <span className="text-sm text-muted tabular-nums">{aside}</span>}
+          </div>
+          {children}
+        </section>
+      );
+    }
+
+    function Modal({ isOpen, onClose, title, children }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        const dialog = ref.current;
+        if (isOpen && !dialog.open) dialog.showModal();
+        if (!isOpen && dialog.open) dialog.close();
+      }, [isOpen]);
+      return (
+        <dialog
+          ref={ref}
+          onClose={onClose}
+          onClick={(e) => e.target === ref.current && onClose()}
+          aria-labelledby="modal-title"
+          className="w-[calc(100%-2rem)] max-w-sm rounded-2xl p-0 text-ink backdrop:bg-ink/50"
+        >
+          <div className="p-6">
+            <h2 id="modal-title" className="text-lg font-bold mb-2">{title}</h2>
+            {children}
+          </div>
+        </dialog>
+      );
+    }
+
+    // ========================================
+    // 🧩 화면 구성 컴포넌트
+    // ========================================
+    function PeopleCard({ people, onAdd, onRemove }) {
+      const [name, setName] = useState('');
+      const [error, setError] = useState('');
+
+      const submit = (e) => {
+        e.preventDefault();
+        const message = onAdd(name.trim());
+        setError(message || '');
+        if (!message) setName('');
+      };
+
+      return (
+        <Card title="함께한 사람" aside={people.length > 0 && `${people.length}명`}>
+          <form onSubmit={submit} className="flex items-start gap-2">
+            <Input
+              id="person-name"
+              label="이름"
+              className="flex-1 min-w-0"
+              placeholder="예: 민지"
+              maxLength={12}
+              value={name}
+              error={error}
+              onChange={(e) => { setName(e.target.value); setError(''); }}
+            />
+            <Button type="submit" variant="secondary" className="mt-[26px]">추가</Button>
+          </form>
+          {people.length > 0 && (
+            <ul className="flex flex-wrap gap-2 mt-4">
+              {people.map((p) => (
+                <li key={p.id} className="flex items-center rounded-full bg-pine-light pl-3.5 font-medium">
+                  {p.name}
+                  <button
+                    type="button"
+                    aria-label={`${p.name} 빼기`}
+                    onClick={() => setError(onRemove(p.id) || '')}
+                    className={`w-9 h-9 rounded-full text-muted hover:text-stamp ${FOCUS}`}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      );
+    }
+
+    function ExpenseForm({ people, editing, onSave, onCancel }) {
+      const [title, setTitle] = useState(editing ? editing.title : '');
+      const [amount, setAmount] = useState(editing ? editing.amount : 0);
+      const [payer, setPayer] = useState(editing ? editing.payerId : '');
+      // 빠지는 사람만 기억해 두면, 새로 추가된 사람은 자동으로 포함된다.
+      const [excluded, setExcluded] = useState(
+        editing ? people.filter((p) => !editing.sharerIds.includes(p.id)).map((p) => p.id) : []
+      );
+      const [errors, setErrors] = useState({});
+
+      const payerId = people.some((p) => p.id === payer) ? payer : people[0].id;
+      const sharerIds = people.filter((p) => !excluded.includes(p.id)).map((p) => p.id);
+
+      const toggle = (id) => {
+        setExcluded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+        setErrors((prev) => ({ ...prev, sharers: '' }));
+      };
+
+      const changeAmount = (value) => {
+        setAmount(Math.min(value, 999999999));
+        setErrors((prev) => ({ ...prev, amount: '' }));
+      };
+
+      const submit = (e) => {
+        e.preventDefault();
+        const next = {
+          amount: amount > 0 ? '' : '금액을 입력해 주세요.',
+          sharers: sharerIds.length > 0 ? '' : '나눠 낼 사람을 한 명 이상 골라 주세요.',
+        };
+        setErrors(next);
+        if (next.amount || next.sharers) return;
+        onSave({ id: editing ? editing.id : newId(), title: title.trim() || '기타', amount, payerId, sharerIds });
+        setTitle('');
+        setAmount(0);
+        setExcluded([]);
+      };
+
+      return (
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Input
+              id="expense-title"
+              label="어디에 썼나요?"
+              placeholder="예: 저녁 식사"
+              maxLength={20}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <Select id="expense-payer" label="누가 결제했나요?" value={payerId} onChange={(e) => setPayer(e.target.value)}>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </div>
+
+          <div>
+            <Input
+              id="expense-amount"
+              label="금액"
+              inputMode="numeric"
+              placeholder="0"
+              suffix="원"
+              inputClassName="text-right text-lg font-semibold tabular-nums"
+              value={amount ? amount.toLocaleString('ko-KR') : ''}
+              error={errors.amount}
+              onChange={(e) => changeAmount(Number(e.target.value.replace(/\D/g, '')))}
+            />
+            <div className="flex flex-wrap gap-2 mt-2">
+              {[[1000, '+1천'], [10000, '+1만'], [50000, '+5만']].map(([value, label]) => (
+                <Button key={value} size="sm" variant="secondary" onClick={() => changeAmount(amount + value)}>{label}</Button>
+              ))}
+            </div>
+          </div>
+
+          <fieldset>
+            <legend className="text-sm font-semibold mb-1.5">누가 나눠 내나요?</legend>
+            <div className="flex flex-wrap gap-2">
+              {people.map((p) => {
+                const on = sharerIds.includes(p.id);
+                return (
+                  <label
+                    key={p.id}
+                    className={`flex items-center gap-2 h-10 px-3.5 rounded-full border cursor-pointer font-medium focus-within:ring-2 focus-within:ring-pine focus-within:ring-offset-2 ${on ? 'bg-pine border-pine text-white' : 'bg-white border-line text-muted'}`}
+                  >
+                    <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(p.id)} />
+                    <span aria-hidden="true">{on ? '✓' : '+'}</span>
+                    {p.name}
+                  </label>
+                );
+              })}
+            </div>
+            {errors.sharers && <p role="alert" className="mt-1.5 text-sm text-stamp">{errors.sharers}</p>}
+          </fieldset>
+
+          <div className="flex gap-2">
+            <Button type="submit" className="flex-1">{editing ? '수정 저장' : '지출 추가'}</Button>
+            {editing && <Button variant="secondary" onClick={onCancel}>취소</Button>}
+          </div>
+        </form>
+      );
+    }
+
+    function ExpenseList({ expenses, people, unit, nameOf, editingId, onEdit, onRemove }) {
+      return (
+        <ul className="mt-6 border-t border-line divide-y divide-line">
+          {expenses.map((e) => {
+            const sharers = e.sharerIds.length === people.length ? '모두' : e.sharerIds.map(nameOf).join(', ');
+            return (
+              <li key={e.id} className={`py-3 ${editingId === e.id ? 'bg-pine-light -mx-3 px-3' : ''}`}>
+                <div className="flex justify-between gap-3 font-semibold">
+                  <span className="min-w-0">{e.title}</span>
+                  <span className="tabular-nums whitespace-nowrap">{won(e.amount)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-sm text-muted">
+                  <p className="min-w-0">
+                    {nameOf(e.payerId)} 결제, {sharers} {won(shareOf(e, unit))}씩
+                  </p>
+                  <div className="flex shrink-0 -mr-3">
+                    <Button size="sm" variant="ghost" aria-label={`${e.title} 수정`} onClick={() => onEdit(e.id)}>수정</Button>
+                    <Button size="sm" variant="ghost" aria-label={`${e.title} 삭제`} onClick={() => onRemove(e.id)}>삭제</Button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    }
+
+    function Receipt({ state, nameOf, onUnitChange }) {
+      const { people, expenses, unit } = state;
+      const [copyStatus, setCopyStatus] = useState('');
+      const { balance, transfers } = useMemo(() => settle(state), [state]);
+      const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+
+      useEffect(() => setCopyStatus(''), [state]);
+
+      const copy = async () => {
+        const lines = [
+          '[더치페이 정산]',
+          ...expenses.map((e) => `- ${e.title} ${won(e.amount)} (${nameOf(e.payerId)} 결제)`),
+          `총 ${won(total)}`,
+          '',
+          ...(transfers.length
+            ? transfers.map((t) => `${nameOf(t.from)} → ${nameOf(t.to)} ${won(t.amount)}`)
+            : ['서로 보낼 돈이 없어요.']),
+        ];
+        setCopyStatus((await copyText(lines.join('\n'))) ? '복사했어요. 단톡방에 붙여넣으세요.' : '복사하지 못했어요. 직접 선택해서 복사해 주세요.');
+      };
+
+      return (
+        <section aria-label="정산 결과">
+          <div className="bg-white rounded-t-2xl p-5 sm:p-6">
+            <h2 className="text-lg font-bold">정산 결과</h2>
+            {expenses.length === 0 ? (
+              <p className="mt-3 text-muted">지출을 추가하면 누가 누구에게 얼마를 보내면 되는지 여기에 나와요.</p>
+            ) : (
+              <React.Fragment>
+                <p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{won(total)}</p>
+                <p className="text-sm text-muted mt-1">{people.length}명, 지출 {expenses.length}건</p>
+
+                <div className="border-t-2 border-dashed border-line my-5" />
+
+                <h3 className="font-bold mb-2">보낼 돈</h3>
+                {transfers.length === 0 ? (
+                  <p className="text-muted">서로 보낼 돈이 없어요.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {transfers.map((t) => (
+                      <li key={`${t.from}-${t.to}`} className="flex items-center justify-between gap-3 rounded-lg bg-pine-light px-3.5 py-3">
+                        <span className="min-w-0 font-medium">
+                          {nameOf(t.from)} <span aria-label="에서">→</span> {nameOf(t.to)}
+                        </span>
+                        <strong className="text-lg tabular-nums whitespace-nowrap">{won(t.amount)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="border-t-2 border-dashed border-line my-5" />
+
+                <h3 className="font-bold mb-2">사람별 정산</h3>
+                <dl className="space-y-1.5">
+                  {people.map((p) => {
+                    const b = balance[p.id];
+                    return (
+                      <div key={p.id} className="flex justify-between gap-3">
+                        <dt className="min-w-0">{p.name}</dt>
+                        <dd className={`tabular-nums whitespace-nowrap ${b > 0 ? 'text-pine font-semibold' : b < 0 ? 'text-stamp font-semibold' : 'text-muted'}`}>
+                          {b > 0 ? `${won(b)} 받기` : b < 0 ? `${won(-b)} 보내기` : '정산 없음'}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+
+                <div className="border-t-2 border-dashed border-line my-5" />
+
+                <Select id="unit" label="정산 단위" value={unit} onChange={(e) => onUnitChange(Number(e.target.value))}>
+                  <option value={1}>1원까지 정확히</option>
+                  <option value={10}>10원 단위로 내림</option>
+                  <option value={100}>100원 단위로 내림</option>
+                  <option value={1000}>1,000원 단위로 내림</option>
+                </Select>
+                <p className="text-sm text-muted mt-1.5">나누고 남는 끝전은 결제한 사람이 부담해요.</p>
+
+                <Button size="lg" className="w-full mt-5" onClick={copy}>정산 내용 복사</Button>
+                <p role="status" className="text-sm text-center text-muted mt-2 min-h-[1.25rem]">{copyStatus}</p>
+              </React.Fragment>
+            )}
+          </div>
+          <div className="receipt-edge" aria-hidden="true" />
+        </section>
+      );
+    }
+
+    // ========================================
+    // 📄 Page Component
+    // ========================================
+    function DutchPayPage() {
+      const [state, setState] = useState(loadState);
+      const [editingId, setEditingId] = useState(null);
+      const [confirmReset, setConfirmReset] = useState(false);
+      const { people, expenses, unit } = state;
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) { /* 저장이 막힌 환경에서도 계산은 계속 동작 */ }
+      }, [state]);
+
+      const nameOf = (id) => (people.find((p) => p.id === id) || {}).name || '';
+      const editing = expenses.find((e) => e.id === editingId) || null;
+
+      // 문제가 있으면 안내 문구를 돌려준다.
+      const addPerson = (name) => {
+        if (!name) return '이름을 입력해 주세요.';
+        if (people.some((p) => p.name === name)) return '이미 있는 이름이에요. 구분되는 이름을 써 주세요.';
+        const person = { id: newId(), name };
+        setState((prev) => ({
+          ...prev,
+          people: [...prev.people, person],
+          // 모두가 나눠 내던 지출에는 새로 온 사람도 포함한다.
+          expenses: prev.expenses.map((e) => (
+            e.sharerIds.length === prev.people.length ? { ...e, sharerIds: [...e.sharerIds, person.id] } : e
+          )),
+        }));
+        return null;
+      };
+
+      const removePerson = (id) => {
+        const blocking = expenses.find((e) => e.payerId === id || (e.sharerIds.length === 1 && e.sharerIds[0] === id));
+        if (blocking) return `${nameOf(id)}님은 '${blocking.title}' 지출에 꼭 필요해요. 그 지출을 먼저 수정하거나 삭제해 주세요.`;
+        setState((prev) => ({
+          ...prev,
+          people: prev.people.filter((p) => p.id !== id),
+          expenses: prev.expenses.map((e) => ({ ...e, sharerIds: e.sharerIds.filter((x) => x !== id) })),
+        }));
+        return null;
+      };
+
+      const saveExpense = (expense) => {
+        setState((prev) => ({
+          ...prev,
+          expenses: prev.expenses.some((e) => e.id === expense.id)
+            ? prev.expenses.map((e) => (e.id === expense.id ? expense : e))
+            : [...prev.expenses, expense],
+        }));
+        setEditingId(null);
+      };
+
+      const removeExpense = (id) => {
+        setState((prev) => ({ ...prev, expenses: prev.expenses.filter((e) => e.id !== id) }));
+        if (editingId === id) setEditingId(null);
+      };
+
+      const startEdit = (id) => {
+        setEditingId(id);
+        setTimeout(() => document.getElementById('expense-title').focus(), 0);
+      };
+
+      const reset = () => {
+        setState(EMPTY_STATE);
+        setEditingId(null);
+        setConfirmReset(false);
+      };
+
+      return (
+        <div className="max-w-5xl mx-auto px-4 py-8 sm:py-12">
+          <header className="flex items-end justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">더치페이 계산기</h1>
+              <p className="mt-2 text-muted">여러 번 나눠 결제했어도 한 번에 정산해요.</p>
+            </div>
+            {people.length > 0 && (
+              <Button size="sm" variant="secondary" onClick={() => setConfirmReset(true)}>새로 시작</Button>
+            )}
+          </header>
+
+          <main className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
+            <div className="space-y-5 min-w-0">
+              <PeopleCard people={people} onAdd={addPerson} onRemove={removePerson} />
+              <Card title={editing ? '지출 수정' : '지출'} aside={expenses.length > 0 && `${expenses.length}건`}>
+                {people.length < 2 && expenses.length === 0 ? (
+                  <p className="text-muted">먼저 함께한 사람을 두 명 이상 추가해 주세요.</p>
+                ) : (
+                  <ExpenseForm
+                    key={editingId || 'new'}
+                    people={people}
+                    editing={editing}
+                    onSave={saveExpense}
+                    onCancel={() => setEditingId(null)}
+                  />
+                )}
+                {expenses.length > 0 && (
+                  <ExpenseList
+                    expenses={expenses}
+                    people={people}
+                    unit={unit}
+                    nameOf={nameOf}
+                    editingId={editingId}
+                    onEdit={startEdit}
+                    onRemove={removeExpense}
+                  />
+                )}
+              </Card>
+            </div>
+            <div className="lg:sticky lg:top-6 min-w-0">
+              <Receipt state={state} nameOf={nameOf} onUnitChange={(value) => setState((prev) => ({ ...prev, unit: value }))} />
+            </div>
+          </main>
+
+          <Modal isOpen={confirmReset} onClose={() => setConfirmReset(false)} title="새로 시작할까요?">
+            <p className="text-muted">입력한 사람과 지출이 모두 지워지고, 되돌릴 수 없어요.</p>
+            <div className="flex justify-end gap-2 mt-5">
+              <Button variant="secondary" onClick={() => setConfirmReset(false)}>취소</Button>
+              <Button variant="danger" onClick={reset}>모두 지우기</Button>
+            </div>
+          </Modal>
+        </div>
+      );
+    }
+
+    // ========================================
+    // 🚀 App Component
+    // ========================================
+    function App() {
+      return <DutchPayPage />;
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
