@@ -104,7 +104,9 @@ python3 "<skill>/scripts/grade_report.py" analyze 성적.csv --out "성적리포
 }
 ```
 
-활용할 값: `area_pct`(영역별 달성률), `vs_class`(학급 평균과의 차이, %p), `strongest`/`weakest`, `change`/`area_change`(이전 시험 대비, %p). 문항 자료가 있으면 `items`의 `rate`(학급 득점률)와 학생의 `lost_items`(점수를 잃은 문항)도 쓴다.
+활용할 값: `area_pct`(영역별 달성률), `vs_class`(학급 평균과의 차이, %p), `strongest`/`weakest`, `change`/`area_change`(이전 시험 대비, %p). 문항 자료가 있으면 학생의 `lost_items`(점수를 잃은 문항)도 쓴다.
+
+문항별 득점률은 사용자의 요청으로 리포트에서 뺐다. 코멘트와 전달 메시지에도 계산해 넣지 않는다. 여러 학생이 틀린 문항은 `lost_items`를 보고 문항 번호와 내용으로 쓴다.
 
 **학생 코멘트**는 학생과 학부모가 읽는다. 각 항목을 한두 문장의 존댓말로 쓴다.
 
