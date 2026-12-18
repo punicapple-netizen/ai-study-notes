@@ -169,7 +169,6 @@ def grade_items(rows, items_path):
     for it in items:
         v = [g[it["no"]] for g in earned_all if g[it["no"]] is not None]
         it["n"] = len(v)
-        it["rate"] = round(sum(v) / len(v) / it["max"] * 100, 1) if v else None
     return out, items, earned_all
 
 
@@ -357,9 +356,6 @@ def analyze(a):
           f"최고 {c['max']}% 최저 {c['min']}% 표준편차 {c['sd']}")
     print("성취도:", " ".join(f"{k}:{v}" for k, v in c["levels"].items()))
     print("영역 평균:", ", ".join(f"{x['name']} {x['avg_pct']}%" for x in areas))
-    if items:
-        low = sorted((i for i in items if i["rate"] is not None), key=lambda i: i["rate"])[:5]
-        print("득점률이 낮은 문항:", ", ".join(f"{i['no']}번 {i['rate']}%" for i in low))
     for n in notes:
         print("참고:", n)
     print(f"저장: {out/'analysis.json'}, {cpath}")
@@ -476,10 +472,6 @@ def class_page(d, com):
          "<h2>성취도별 학생 수</h2>", level_chart(c["levels"], d["cutoffs"]), f'<p class="note">{E(cut_text(d["cutoffs"]))}</p>']
     if len(d["areas"]) > 1:
         b += ["<h2>영역별 평균 달성률</h2>", hbars([(x["name"], x["avg_pct"], "#257de0", f"{x['name']} 평균 {f(x['avg_pct'])}%") for x in d["areas"]], label="영역별 평균 달성률")]
-    if d["items"]:
-        low = sorted((i for i in d["items"] if i["rate"] is not None), key=lambda i: i["rate"])[:10]
-        b += [f"<h2>득점률이 낮은 문항{' 10개' if len(d['items']) > 10 else ' 순서'}</h2>",
-              hbars([(f"{i['no']}번 {i['topic'] or i['area']}", i["rate"], "#257de0", f"{i['no']}번 {f(i['rate'])}%") for i in low], label="문항별 득점률")]
     b += ["<h2>분석</h2>", bullets(cc["findings"]), "<h2>지도 계획</h2>", bullets(cc["actions"])]
     order = sorted(d["students"], key=lambda s: (s["pct"] is None, -(s["pct"] or 0)))
     b += ["<h2>학생별 총점 달성률</h2>",
@@ -493,8 +485,8 @@ def class_page(d, com):
                  + (f'<td>{signed(s["change"])}</td>' if prev else "") + "</tr>")
     b.append("</tbody></table></div>")
     if d["items"]:
-        b.append('<h2>문항별 결과</h2><div class="scroll"><table><thead><tr><th>문항</th><th>영역</th><th>내용</th><th>배점</th><th>득점률</th></tr></thead><tbody>'
-                 + "".join(f"<tr><td>{E(i['no'])}</td><td>{E(i['area'])}</td><td>{E(i['topic'])}</td><td>{f(i['max'])}</td><td>{f(i['rate'], '%')}</td></tr>" for i in d["items"])
+        b.append('<h2>문항 구성</h2><div class="scroll"><table><thead><tr><th>문항</th><th>영역</th><th>내용</th><th>배점</th></tr></thead><tbody>'
+                 + "".join(f"<tr><td>{E(i['no'])}</td><td>{E(i['area'])}</td><td>{E(i['topic'])}</td><td>{f(i['max'])}</td></tr>" for i in d["items"])
                  + "</tbody></table></div>")
     if d["notes"]:
         b += ["<h2>데이터 확인 사항</h2>", bullets(d["notes"])]
@@ -527,9 +519,8 @@ def student_page(d, s, com):
         b.append("</tbody></table></div>")
     lost = [i for i in d["items"] if i["no"] in s.get("lost_items", [])]
     if lost:
-        b.append(f'<h2>다시 볼 문항</h2><div class="scroll"><table><thead><tr><th>문항</th><th>영역</th><th>내용</th><th>점수</th>{"<th>학급 득점률</th>" if avg else ""}</tr></thead><tbody>'
-                 + "".join(f"<tr><td>{E(i['no'])}</td><td>{E(i['area'])}</td><td>{E(i['topic'])}</td><td>{f(s['item_scores'][i['no']])} / {f(i['max'])}</td>"
-                           + (f"<td>{f(i['rate'], '%')}</td>" if avg else "") + "</tr>" for i in lost) + "</tbody></table></div>")
+        b.append(f'<h2>다시 볼 문항</h2><div class="scroll"><table><thead><tr><th>문항</th><th>영역</th><th>내용</th><th>점수</th></tr></thead><tbody>'
+                 + "".join(f"<tr><td>{E(i['no'])}</td><td>{E(i['area'])}</td><td>{E(i['topic'])}</td><td>{f(s['item_scores'][i['no']])} / {f(i['max'])}</td></tr>" for i in lost) + "</tbody></table></div>")
     q = com["students"][s["key"]]
     parts = [("잘한 점", q["good"]), ("보완할 점", q["improve"]), ("다음 학습", q["next"])]
     b.append("<h2>선생님 코멘트</h2><dl>" + "".join(f"<dt>{t}</dt><dd>{E(v)}</dd>" for t, v in parts if v) + "</dl>")
