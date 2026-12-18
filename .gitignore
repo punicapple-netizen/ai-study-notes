@@ -27,3 +27,6 @@ $RECYCLE.BIN/
 
 # Node.js
 node_modules/
+
+# 학생 개인정보 (성적리포트는 GitHub에 올리지 않음)
+성적리포트*
