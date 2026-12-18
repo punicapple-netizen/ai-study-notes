@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>만점의 배신</title>
+  <meta name="description" content="K대학교 입학시험 만점자 한서진이 AI 감시 시스템에 부정행위자로 지목된다. 전 8화 드라마 〈만점의 배신〉 홈페이지.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { paper: '#f1f1ef', navy: '#14244b', signal: '#d92b27', ink: '#171b26' },
+          fontFamily: {
+            title: ['"Black Han Sans"', '"Apple SD Gothic Neo"', '"Malgun Gothic"', 'sans-serif'],
+            sans: ['"Pretendard Variable"', 'Pretendard', '"Apple SD Gothic Neo"', '"Malgun Gothic"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+    body { word-break: keep-all; overflow-wrap: break-word; overflow-x: clip; }
+    :focus-visible { outline: 3px solid #d92b27; outline-offset: 3px; }
+    .on-navy :focus-visible { outline-color: #fff; }
+    /* 포스터 2의 붉은 스캔 빛 */
+    .beam { position: absolute; top: -10%; bottom: -10%; left: 44%; width: 10px; transform: rotate(14deg);
+            background: linear-gradient(90deg, transparent, #f0544f 35%, #fff 50%, #f0544f 65%, transparent);
+            box-shadow: 0 0 44px 10px rgba(217, 43, 39, .28); }
+    /* 휴대폰: 헤더(65px)를 뺀 실제 보이는 높이 안에 포스터 전체가 들어온다 (svh = 주소창이 떠 있을 때의 높이) */
+    .hero-poster { display: block; margin-inline: auto; aspect-ratio: 9 / 16; width: min(100%, calc((100vh - 65px) * 9 / 16)); width: min(100%, calc((100svh - 65px) * 9 / 16)); }
+    @media (min-width: 768px) and (min-height: 501px) { .hero-poster { width: 100%; } }
+    .full-poster { width: auto; height: auto; max-width: 94vw; max-height: calc(100vh - 130px); max-height: calc(100svh - 130px); }
+    /* 벽에 건 액자 */
+    .frame { border: 6px solid #171b26; box-shadow: 0 2px 3px rgba(23,27,38,.35), 0 22px 34px -10px rgba(23,27,38,.5); }
+    dialog::backdrop { background: rgba(10, 16, 34, .88); }
+    .omr { scrollbar-width: none; }
+    .omr::-webkit-scrollbar { display: none; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  </style>
+</head>
+<body class="bg-paper text-ink font-sans antialiased">
+  <div id="root"></div>
+  <noscript>이 페이지를 보려면 자바스크립트를 켜 주세요.</noscript>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ========================================
+    // 📚 드라마 내용 (2026 상반기 회고 K-Drama.md)
+    // ========================================
+    const IMG = 'images/kdrama/';
+
+    const NAV = [
+      ['#posters', '포스터'],
+      ['#characters', '등장인물'],
+      ['#episodes', '회차'],
+    ];
+
+    // crop: 원본에서 얼굴 중심 [x, y]와 잘라 쓸 높이 비율
+    const CHARACTERS = [
+      { name: '한서진', age: 19, role: '입학시험 전국 수석', desc: '가난한 국밥집 딸. 부정행위자로 지목된다.', img: 'ep6_scene1_retest.jpg', crop: [0.27, 0.42, 0.75] },
+      { name: '차도윤', age: 19, role: "재벌 '차성그룹' 막내아들", desc: '시험 2등. 늘 서진에게 밀리는 영원한 2인자.', img: 'ep6_scene1_retest.jpg', crop: [0.735, 0.4, 0.75] },
+      { name: '차미란', age: 48, role: 'K대학교 이사장', desc: '도윤의 엄마. 아들을 수석으로 만들기 위해서라면 뭐든 한다.', img: 'ep2_scene2_miran.jpg', crop: [0.605, 0.42, 0.75] },
+      { name: '윤재혁', age: 27, role: 'AI 부정행위 감시팀 연구원', desc: '차가운 천재. 서진의 결백을 처음으로 의심한다.', img: 'ep3_scene1_confession.jpg', crop: [0.7, 0.375, 0.75] },
+      { name: '정말순', age: 52, role: '국밥집 사장', desc: '서진의 엄마. 25년 전 비밀을 숨기고 있다.', img: 'ep3_scene2_sisters.jpg', crop: [0.83, 0.42, 0.75] },
+      { name: '에이아이', role: '감시 시스템 AI', desc: '모두가 믿는 판정자. 그런데 누가 만들었을까?', img: 'scene4_ai_verdict.jpg', crop: [0.775, 0.35, 0.6] },
+    ];
+
+    const p = (text) => ({ type: 'p', text });
+    const q = (who, text) => ({ type: 'quote', who, text });
+    const pic = (src, alt) => ({ type: 'img', src, alt });
+
+    const EPISODES = [
+      {
+        title: '만점의 날',
+        body: [
+          p('전국 단 한 명의 만점자, 한서진. 국밥집 앞에 기자들이 몰려든다.'),
+          pic('scene1_reporters.jpg', '국밥집 앞에 몰려든 기자들'),
+          p('엄마 정말순은 깍두기를 썰다 울음을 터뜨린다.'),
+          pic('scene2_mom_crying.jpg', '깍두기를 썰다 우는 정말순'),
+          p('같은 시각, 차성그룹 저택. 차미란이 성적표를 찢는다.'),
+          q('차미란', '2등? 차씨 집안에 2등이란 단어는 없어.'),
+          pic('scene3_mansion.jpg', '성적표를 찢는 차미란'),
+          p("그날 밤, K대 감시 시스템 '에이아이'가 판정을 내린다."),
+          { type: 'verdict', text: '부정행위 의심. 수험번호 0001, 한서진. 확률 99.7%' },
+          pic('scene4_ai_verdict.jpg', '감시 시스템의 판정'),
+        ],
+        ending: [
+          p('서진의 휴대폰에 낯선 문자 한 통.'),
+          q('낯선 문자', '네가 만점 받은 이유, 너만 모르지?'),
+          pic('scene5_ending_text.jpg', '서진에게 도착한 낯선 문자'),
+        ],
+      },
+      {
+        title: '99.7%',
+        body: [
+          p('서진은 학교 청문회에 불려 나간다. 증거는 단 하나, AI의 판정뿐.'),
+          q('한서진', '저는 연필 한 자루랑 지우개 하나로 풀었어요!'),
+          pic('ep2_scene1_hearing.jpg', '청문회에 선 서진'),
+          q('차미란', '기계는 감정이 없어요. 그래서 정확하죠.'),
+          pic('ep2_scene2_miran.jpg', '이사장 차미란'),
+          p('감시팀 연구원 윤재혁은 로그를 보다가 이상한 점을 발견한다. 판정 기록이 시험이 끝나기 3시간 전에 이미 만들어져 있었다.'),
+          pic('ep2_scene3_log.jpg', '로그의 이상한 시각'),
+        ],
+        ending: [
+          p('재혁이 서버실 문을 여는 순간, 누군가 로그를 지우고 있다. 뒤돌아본 얼굴은… 차도윤.'),
+          pic('ep2_scene4_serverroom.jpg', '서버실의 차도윤'),
+        ],
+      },
+      {
+        title: '2인자의 눈물',
+        body: [
+          p('도윤은 로그를 지우고 있던 게 아니라 복구하고 있었다.'),
+          q('차도윤', '엄마가 한 짓이야. 난… 진짜 실력으로 이기고 싶었어.'),
+          pic('ep3_scene1_confession.jpg', '재혁에게 고백하는 도윤'),
+          p('재혁과 도윤, 원수 같던 두 남자가 손을 잡는다. 한편 서진은 합격 취소 통보를 받고 국밥집 솥 앞에 주저앉는다.'),
+        ],
+        ending: [
+          p('차미란이 국밥집을 찾아온다. 정말순과 눈이 마주치는 순간 국자가 바닥에 떨어진다.'),
+          q('차미란', '…언니?'),
+          pic('ep3_scene2_sisters.jpg', '국밥집에서 마주친 차미란과 정말순'),
+        ],
+      },
+      {
+        title: '25년 전 그 국밥',
+        body: [
+          p('밝혀지는 과거. 25년 전, 정말순과 차미란은 같은 고아원에서 자란 자매였다. 차성그룹에 입양될 아이는 원래 말순이었는데, 미란이 서류를 바꿔치기했다.'),
+          pic('ep4_scene1_flashback.jpg', '25년 전 고아원의 서류 바꿔치기'),
+          q('정말순', '네가 내 인생을 훔쳤으니 그걸로 됐다고 생각했어. 근데 내 딸 인생까지 훔치게 둘 순 없어.'),
+        ],
+        ending: [
+          p("재혁이 '에이아이'의 개발자 이름을 확인한다. 개발 책임자: 차미란."),
+          pic('ep4_scene2_developer.jpg', '개발 책임자 이름을 확인하는 재혁'),
+        ],
+      },
+      {
+        title: '기계는 거짓말을 하지 않는다?',
+        body: [
+          p("재혁은 '에이아이' 코드 깊숙이 숨겨진 한 줄을 찾아낸다."),
+          { type: 'code', text: 'if 수험생.성 != "차": 의심확률 += 99.7' },
+          pic('ep5_scene1_code.jpg', '숨겨진 코드 한 줄'),
+          p('증거를 들고 이사회로 향하던 재혁. 그런데 그의 차 브레이크가 듣지 않는다.'),
+        ],
+        ending: [
+          p('병원 침대 위의 재혁. 의식이 없다. 그의 노트북이 사라졌다.'),
+          pic('ep5_scene2_hospital.jpg', '의식을 잃은 재혁과 사라진 노트북'),
+        ],
+      },
+      {
+        title: '연필과 지우개',
+        body: [
+          p('서진은 포기하지 않는다. 그녀의 무기는 단 하나, 실력.'),
+          q('한서진', '재시험 보게 해 주세요. 공개로요. 카메라 앞에서요.'),
+          p('전국 생중계 재시험. 감독관도, AI도 없이 오직 카메라와 연필 한 자루. 옆자리엔 도윤이 앉는다.'),
+          pic('ep6_scene1_retest.jpg', '공개 재시험 생중계에서 마주 보는 서진과 도윤'),
+          q('차도윤', '이번엔 나도 진짜로 이길 거야.'),
+          q('한서진', '그럼 진짜로 덤벼.'),
+        ],
+        ending: [
+          p('두 사람의 점수가 동시에 발표된다. 둘 다 만점.'),
+          pic('ep6_scene2_score.jpg', '동시에 발표된 두 사람의 만점'),
+        ],
+      },
+      {
+        title: '출생의 비밀',
+        body: [
+          p('생중계를 보던 정말순이 쓰러진다. 병원에서 밝혀지는 마지막 비밀. 서진과 도윤의 혈액형 검사 결과를 본 의사의 표정이 굳는다.'),
+          p('19년 전 같은 날, 같은 병원. 아이가 바뀌었다. 서진은 차미란의 친딸, 도윤은 정말순의 친아들이었다.'),
+          pic('ep7_scene1_birth_secret.jpg', '혈액형 검사 결과'),
+          q('차미란', '…내가 지금까지 떨어뜨리려 한 게… 내 딸이었어?'),
+        ],
+        ending: [
+          p('의식을 되찾은 재혁이 눈을 뜬다.'),
+          q('윤재혁', '백업… 클라우드에… 있어.'),
+          pic('ep7_scene2_wakeup.jpg', '깨어난 재혁'),
+        ],
+      },
+      {
+        title: '만점의 배신',
+        final: true,
+        body: [
+          p('이사회 대강당. 재혁의 백업 파일이 스크린에 뜬다. 조작된 코드, 미리 만들어진 판정 기록, 브레이크 정비 기록까지.'),
+          q('한서진', 'AI가 부정행위를 한 게 아니에요. AI를 만든 사람이 한 거죠.'),
+          pic('ep8_scene1_board.jpg', '이사회에서 밝혀진 진실'),
+          p('차미란은 이사장직에서 물러나고 경찰차에 오른다. 차에 타기 전, 서진을 돌아본다.'),
+          q('차미란', '…미안하다. 딸아.'),
+          q('한서진', '저는 국밥집 딸이에요. 앞으로도요.'),
+        ],
+        ending: [
+          p('6개월 뒤. K대학교 새 입학시험 규정 제1조: "AI 판정은 참고 자료일 뿐, 최종 판단은 사람이 한다."'),
+          p("국밥집 '말순네'. 서진과 도윤이 나란히 앉아 국밥을 먹는다. 둘 다 K대 새내기다. 재혁은 깍두기를 리필하러 주방에 들어간다."),
+          pic('ep8_scene2_epilogue.jpg', '말순네에서 함께 국밥을 먹는 식구들'),
+          q('정말순', '핏줄이 뭐가 중요해. 같이 밥 먹으면 식구지.'),
+        ],
+      },
+    ];
+
+    const POSTERS = [
+      { name: '메인 포스터', copy: '시험지는 거짓말을 하지 않아', src: 'poster1_main_ensemble.jpg', alt: '빈 시험장에 연필을 든 한서진과 그 뒤에 선 네 인물', ratio: '2 / 3' },
+      { name: '라이벌 포스터', copy: '둘 다 만점. 한 명은 부정행위자?', src: 'poster2_main_rivals.jpg', alt: '시험지가 깔린 바닥, 붉은 빛을 사이에 두고 앉은 한서진과 차도윤', ratio: '2 / 3' },
+      { name: '움직이는 포스터', copy: '거짓말을 하는 건 사람이지', src: 'poster3_motion.mp4', alt: '99.7%가 뜬 붉은 화면 앞, 흩날리는 시험지 속의 한서진', ratio: '9 / 16', motion: true, follow: true },
+      { name: '10초 영상', copy: '기계는 감정이 없어요. 그래서 정확하죠.', src: 'poster4_teaser_10s.mp4', alt: '한서진, 차도윤, 차미란, 윤재혁이 차례로 나오고 99.7% 화면과 제목으로 끝나는 10초 영상', ratio: '9 / 16', motion: true },
+    ];
+
+    // ========================================
+    // 🎨 Design System Components
+    // ========================================
+    function Button({ variant = 'primary', href, className = '', children, ...rest }) {
+      const styles = {
+        primary: 'bg-signal text-white hover:bg-[#b81f1c]',
+        secondary: 'bg-white text-navy ring-1 ring-inset ring-navy/25 hover:ring-navy',
+        dark: 'bg-navy text-white hover:bg-[#0c1835]',
+      };
+      const Tag = href ? 'a' : 'button';
+      return (
+        <Tag href={href} type={href ? undefined : 'button'} {...rest}
+          className={`inline-flex min-h-[48px] items-center justify-center px-6 text-base font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${styles[variant]} ${className}`}>
+          {children}
+        </Tag>
+      );
+    }
+
+    function Section({ id, title, className = '', children }) {
+      return (
+        <section id={id} aria-labelledby={`${id}-title`} className={`px-4 py-16 sm:px-8 lg:py-24 ${className}`}>
+          <div className="mx-auto max-w-[1200px]">
+            <h2 id={`${id}-title`} className="font-title text-4xl leading-tight sm:text-5xl">{title}</h2>
+            {children}
+          </div>
+        </section>
+      );
+    }
+
+    // ----- 마우스를 따라 움직이는 주인공 -----
+    // 파일을 더블클릭해 열면(file://) 브라우저가 영상 픽셀 처리를 막기 때문에,
+    // 같은 영상과 인물 마스크를 담은 poster3_interactive.js 를 불러와 쓴다.
+    let interactiveSource = null;
+    function loadInteractiveSource() {
+      if (interactiveSource) return interactiveSource;
+      interactiveSource = (async () => {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = `${IMG}poster3_interactive.js`;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+        const { video: base64, mask: maskUrl } = window.POSTER3_INTERACTIVE;
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const mask = new Image();
+        mask.src = maskUrl;
+        await mask.decode();
+        const video = document.createElement('video');
+        Object.assign(video, { muted: true, loop: true, playsInline: true, src: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })) });
+        await video.play();
+        return { video, mask };
+      })();
+      return interactiveSource;
+    }
+
+    const VERTEX = 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x + 1.0, 1.0 - p.y) / 2.0; gl_Position = vec4(p, 0.0, 1.0); }';
+    // 책상(y 0.70)을 축으로 머리(y 0.42)까지 점점 크게 움직인다. 마스크 밖의 배경과 제목은 그대로다.
+    const FRAGMENT = `precision highp float; varying vec2 uv; uniform sampler2D film; uniform sampler2D mask; uniform vec2 shift;
+      void main(){ float lean = smoothstep(0.0, 1.0, (0.70 - uv.y) / 0.28);
+        gl_FragColor = vec4(texture2D(film, uv - shift * lean * texture2D(mask, uv).r).rgb, 1.0); }`;
+
+    function createRenderer(canvas, { video, mask }) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
+      if (!gl) throw new Error('WebGL을 쓸 수 없음');
+      const program = gl.createProgram();
+      [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].forEach(([type, code]) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, code);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      });
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('셰이더 오류');
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const position = gl.getAttribLocation(program, 'p');
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+      const upload = (unit, name, source) => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        if (name) {
+          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+          [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+          [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+          gl.uniform1i(gl.getUniformLocation(program, name), unit);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+      };
+      upload(1, 'mask', mask);
+      upload(0, 'film', video);
+      const shift = gl.getUniformLocation(program, 'shift');
+      return {
+        draw(x, y) {
+          upload(0, null, video);
+          gl.uniform2f(shift, x, y);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        },
+        dispose() { const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); },
+      };
+    }
+
+    // 소리 없이 계속 반복되는 이미지. follow 를 켜면 마우스가 있을 때 주인공이 커서 쪽으로 살짝 기운다.
+    // 터치 기기, 움직임 줄이기 설정, WebGL을 못 쓰는 환경에서는 원래의 반복 이미지만 보여 준다.
+    function MotionImage({ src, alt, follow = false, className = '' }) {
+      const videoRef = useRef(null);
+      const canvasRef = useRef(null);
+      const [interactive, setInteractive] = useState(false);
+
+      useEffect(() => {
+        const video = videoRef.current;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const apply = () => {
+          video.muted = true;
+          if (reduce.matches || interactive) video.pause();
+          else video.play().catch(() => {});
+        };
+        apply();
+        reduce.addEventListener('change', apply);
+        return () => reduce.removeEventListener('change', apply);
+      }, [interactive]);
+
+      useEffect(() => {
+        const allowed = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+        let stop = () => {};
+        const start = async () => {
+          let alive = true;
+          stop = () => { alive = false; };
+          let source;
+          let renderer;
+          try {
+            source = await loadInteractiveSource();
+            if (!alive) return;
+            renderer = createRenderer(canvasRef.current, source);
+          } catch (error) {
+            console.info('포스터를 반복 이미지로만 표시합니다.', error);
+            return;
+          }
+          const canvas = canvasRef.current;
+          const target = { x: 0, y: 0 };
+          const now = { x: 0, y: 0 };
+          let visible = true;
+          let frame = 0;
+          const clamp = (v) => Math.max(-1, Math.min(1, v));
+          const onMove = (e) => {
+            const box = canvas.getBoundingClientRect();
+            if (!box.width) return;
+            // 포스터가 화면 어느 쪽에 있든 커서가 화면 끝에 닿으면 같은 폭만큼 움직인다
+            const ratio = (pointer, center, size, full) => clamp((pointer - center) / Math.max(size / 4, pointer > center ? full - center : center));
+            target.x = ratio(e.clientX, box.left + box.width / 2, box.width, window.innerWidth);
+            target.y = ratio(e.clientY, box.top + box.height * 0.45, box.height, window.innerHeight);
+          };
+          const onLeave = () => { target.x = 0; target.y = 0; };
+          const tick = () => {
+            frame = requestAnimationFrame(tick);
+            if (!visible) return;
+            now.x += (target.x - now.x) * 0.07;
+            now.y += (target.y - now.y) * 0.07;
+            if (source.video.paused) source.video.play().catch(() => {});
+            renderer.draw(now.x * 0.024, now.y * 0.007);
+          };
+          const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+          window.addEventListener('pointermove', onMove, { passive: true });
+          document.documentElement.addEventListener('pointerleave', onLeave);
+          renderer.draw(0, 0);
+          setInteractive(true);
+          observer.observe(canvas);
+          tick();
+          stop = () => {
+            alive = false;
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+            window.removeEventListener('pointermove', onMove);
+            document.documentElement.removeEventListener('pointerleave', onLeave);
+            renderer.dispose();
+          };
+        };
+        if (follow && allowed.matches) start();
+        return () => stop();
+      }, []);
+
+      return (
+        <React.Fragment>
+          <video ref={videoRef} src={IMG + src} role="img" aria-label={alt} muted loop playsInline
+            preload="auto" disablePictureInPicture className={className} style={interactive ? { display: 'none' } : undefined} />
+          <canvas ref={canvasRef} role="img" aria-label={alt} className={className} style={interactive ? undefined : { display: 'none' }} />
+        </React.Fragment>
+      );
+    }
+
+    function Portrait({ img, crop: [x, y, h], alt }) {
+      return (
+        <div className="relative aspect-[4/5] overflow-hidden bg-black">
+          <img src={IMG + img} alt={alt} loading="lazy" className="absolute left-1/2 max-w-none"
+            style={{ height: `${100 / h}%`, top: '50%', transform: `translate(${-x * 100}%, ${-y * 100}%)` }} />
+        </div>
+      );
+    }
+
+    function Modal({ isOpen, onClose, onKeyDown, title, children }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        const dialog = ref.current;
+        if (isOpen && !dialog.open) dialog.showModal();
+        if (!isOpen && dialog.open) dialog.close();
+      }, [isOpen]);
+      return (
+        <dialog ref={ref} onClose={onClose} onKeyDown={onKeyDown} aria-label={title}
+          onClick={(e) => e.target === ref.current && onClose()}
+          className="on-navy m-auto max-h-none max-w-none bg-transparent p-0 text-white">
+          {isOpen && (
+            <div className="flex flex-col items-center gap-3">
+              {children}
+            </div>
+          )}
+        </dialog>
+      );
+    }
+
+    // ========================================
+    // 🧩 Layout Components
+    // ========================================
+    function Header() {
+      return (
+        <header className="sticky top-0 z-20 border-b border-navy/15 bg-paper">
+          <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-8 min-[1264px]:px-0">
+            <a href="#top" className="whitespace-nowrap font-title text-xl text-navy sm:text-2xl">만점의 배신</a>
+            <nav aria-label="주요 메뉴" className="flex">
+              {NAV.map(([href, label]) => (
+                <a key={href} href={href} className="flex min-h-[44px] items-center whitespace-nowrap px-2 text-[15px] font-semibold hover:text-signal sm:px-4 sm:text-base">{label}</a>
+              ))}
+            </nav>
+          </div>
+        </header>
+      );
+    }
+
+    function Hero() {
+      return (
+        <section id="top" className="relative overflow-clip">
+          <div className="beam hidden lg:block" aria-hidden="true" />
+          <div className="relative mx-auto grid max-w-[1200px] md:grid-cols-2">
+            {/* 움직이는 포스터: 휴대폰은 전체가 한 화면에, PC는 화면 절반을 채운다 */}
+            <div className="bg-[#0b0c10] md:order-2">
+              <MotionImage src="poster3_motion.mp4" alt="움직이는 포스터: 99.7%가 뜬 붉은 화면 앞, 흩날리는 시험지 속의 한서진" follow className="hero-poster" />
+            </div>
+            <div className="self-start px-4 py-12 sm:px-8 md:sticky md:top-16 md:flex md:min-h-[min(calc(100vh-64px),860px)] md:flex-col md:justify-center min-[1264px]:pl-0">
+              <h1 className="font-title text-[clamp(60px,10.5vw,148px)] leading-[0.98] text-navy">만점의<br />배신</h1>
+              <p className="mt-6 max-w-[24ch] text-xl font-bold leading-snug sm:text-2xl">시험지는 거짓말을 하지 않아. 거짓말을 하는 건… 사람이지.</p>
+              <p className="mt-5 max-w-[36ch] text-[17px] leading-relaxed text-ink/80">K대학교 입학시험의 유일한 만점자 한서진. 그날 밤, AI 감시 시스템이 서진을 부정행위자로 지목한다.</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button href="#episodes">1화부터 보기</Button>
+                <Button href="#posters" variant="secondary">포스터 갤러리</Button>
+              </div>
+              <p className="mt-6 text-[15px] font-semibold text-ink/70">전 8화 완결</p>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    function Characters() {
+      return (
+        <Section id="characters" title="등장인물" className="on-navy bg-navy text-white">
+          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-3">
+            {CHARACTERS.map((c) => (
+              <li key={c.name}>
+                <Portrait img={c.img} crop={c.crop} alt={c.name} />
+                <h3 className="mt-4 text-xl font-extrabold sm:text-2xl">
+                  {c.name}{c.age && <span className="ml-2 text-base font-medium text-white/75">{c.age}세</span>}
+                </h3>
+                <p className="mt-1 text-[15px] font-semibold text-[#ffb3ae] sm:text-base">{c.role}</p>
+                <p className="mt-2 text-[15px] leading-relaxed text-white/85 sm:text-base">{c.desc}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      );
+    }
+
+    // ========================================
+    // 📄 회차 (OMR 답안지)
+    // ========================================
+    function Block({ block }) {
+      if (block.type === 'img') {
+        return <img src={IMG + block.src} alt={block.alt} width="1088" height="608" className="my-8 h-auto w-full bg-navy/10" />;
+      }
+      if (block.type === 'quote') {
+        return (
+          <blockquote className="my-6">
+            <p className="text-xl font-extrabold leading-snug text-navy sm:text-2xl">“{block.text}”</p>
+            <footer className="mt-1.5 text-[15px] font-semibold text-ink/65">{block.who}</footer>
+          </blockquote>
+        );
+      }
+      if (block.type === 'verdict') {
+        return <p className="my-6 bg-signal px-5 py-4 text-lg font-bold text-white">{block.text}</p>;
+      }
+      if (block.type === 'code') {
+        return <pre className="my-6 overflow-x-auto bg-ink px-5 py-4 text-[15px] text-white"><code>{block.text}</code></pre>;
+      }
+      return <p className="my-5 max-w-[62ch] text-[17px] leading-[1.8]">{block.text}</p>;
+    }
+
+    function Episodes() {
+      const [index, setIndex] = useState(0);
+      const [showEnding, setShowEnding] = useState(false);
+      const panelRef = useRef(null);
+      const tabsRef = useRef([]);
+      const episode = EPISODES[index];
+      const endingName = episode.final ? '에필로그' : '엔딩';
+
+      const select = (next) => { setIndex(next); setShowEnding(false); };
+
+      const move = (next) => {
+        select(next);
+        tabsRef.current[next].scrollIntoView({ block: 'nearest', inline: 'center' });
+        requestAnimationFrame(() => {
+          panelRef.current.focus({ preventScroll: true });
+          panelRef.current.scrollIntoView({ block: 'start' });
+        });
+      };
+
+      const onKeyDown = (e) => {
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const next = (index + step + EPISODES.length) % EPISODES.length;
+        select(next);
+        tabsRef.current[next].focus();
+      };
+
+      return (
+        <Section id="episodes" title="회차별 이야기" className="bg-white">
+          <p className="mt-3 text-[17px] text-ink/75">보고 싶은 회차를 칠하세요. 엔딩은 직접 열기 전까지 가려 둡니다.</p>
+          <div className="mt-10 grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-14">
+            <div role="tablist" aria-label="회차 선택" onKeyDown={onKeyDown}
+              className="omr -mx-4 flex min-w-0 gap-1 self-start overflow-x-auto border-y-2 border-signal/60 px-4 py-2 sm:mx-0 lg:sticky lg:top-24 lg:flex-col lg:gap-0 lg:border-2 lg:p-3">
+              {EPISODES.map((ep, i) => {
+                const on = i === index;
+                return (
+                  <button key={ep.title} ref={(el) => (tabsRef.current[i] = el)} type="button" role="tab" id={`tab-${i}`}
+                    aria-selected={on} aria-controls="episode-panel" aria-label={`${i + 1}화 ${ep.title}`} tabIndex={on ? 0 : -1} onClick={() => select(i)}
+                    className="group flex min-h-[52px] flex-none items-center gap-4 px-2 text-left">
+                    <span className={`flex h-10 w-7 flex-none items-center justify-center rounded-[50%] border-2 text-[15px] font-bold transition-colors ${on ? 'border-ink bg-ink text-white' : 'border-signal/70 text-signal group-hover:bg-signal/10'}`}>{i + 1}</span>
+                    <span className={`hidden text-base lg:block ${on ? 'font-extrabold text-ink' : 'font-medium text-ink/75 group-hover:text-ink'}`}>{ep.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <article id="episode-panel" role="tabpanel" aria-labelledby={`tab-${index}`} tabIndex={-1} ref={panelRef} className="min-w-0 scroll-mt-24 outline-none">
+              <p className="font-bold text-signal">{index + 1}화{episode.final && ' (최종화)'}</p>
+              <h3 className="mt-1 text-3xl font-black leading-tight text-navy sm:text-4xl">{episode.title}</h3>
+              {episode.body.map((b, i) => <Block key={`${index}-${i}`} block={b} />)}
+
+              {showEnding ? (
+                <div className="mt-10 border-t-2 border-ink pt-8">
+                  <h4 className="text-2xl font-black">{endingName}</h4>
+                  {episode.ending.map((b, i) => <Block key={`${index}-e${i}`} block={b} />)}
+                </div>
+              ) : (
+                <div className="mt-10 flex flex-wrap items-center justify-between gap-4 bg-paper p-5 sm:p-6">
+                  <p className="text-[17px] font-semibold">{index + 1}화의 {endingName} 내용이 들어 있습니다.</p>
+                  <Button variant="dark" onClick={() => setShowEnding(true)}>{endingName} 보기</Button>
+                </div>
+              )}
+
+              <div className="mt-8 flex justify-between gap-3">
+                <Button variant="secondary" disabled={index === 0} onClick={() => move(index - 1)}>이전 화</Button>
+                <Button variant="secondary" disabled={index === EPISODES.length - 1} onClick={() => move(index + 1)}>다음 화</Button>
+              </div>
+            </article>
+          </div>
+        </Section>
+      );
+    }
+
+    // ========================================
+    // 📄 포스터
+    // ========================================
+    function PosterImage({ poster, className, lazy }) {
+      return poster.motion
+        ? <MotionImage src={poster.src} alt={poster.alt} follow={poster.follow} className={className} />
+        : <img src={IMG + poster.src} alt={poster.alt} loading={lazy ? 'lazy' : undefined} className={className} />;
+    }
+
+    function Posters() {
+      const [open, setOpen] = useState(null); // 크게 보는 포스터 번호
+      const current = open === null ? null : POSTERS[open];
+      const step = (n) => setOpen((i) => (i + n + POSTERS.length) % POSTERS.length);
+      const onKeyDown = (e) => {
+        if (e.key === 'ArrowLeft') step(-1);
+        if (e.key === 'ArrowRight') step(1);
+      };
+      return (
+        <Section id="posters" title="포스터 갤러리" className="bg-[#d3d5d8]">
+          <p className="mt-3 text-[17px] text-ink/80">포스터를 누르면 크게 볼 수 있습니다.</p>
+          {/* 열 너비를 포스터 비율(2:3 두 장, 9:16 두 장)에 맞춰 한 줄의 높이를 같게 건다 */}
+          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-[1.185fr_1.185fr_1fr_1fr] lg:gap-x-8">
+            {POSTERS.map((poster, i) => (
+              <li key={poster.name}>
+                <button type="button" onClick={() => setOpen(i)} aria-label={`${poster.name} 크게 보기`} className="group block w-full text-left">
+                  <div className="frame overflow-hidden bg-ink" style={{ aspectRatio: poster.ratio }}>
+                    <PosterImage poster={poster} lazy className="h-full w-full object-contain" />
+                  </div>
+                  <span className="mt-6 block text-base font-semibold leading-snug text-ink/85 group-hover:underline group-hover:underline-offset-4">{poster.copy}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Modal isOpen={!!current} onClose={() => setOpen(null)} onKeyDown={onKeyDown} title={current ? current.name : '포스터'}>
+            {current && (
+              <React.Fragment>
+                <PosterImage key={current.name} poster={current} className="full-poster" />
+                <p aria-live="polite" className="font-bold">{open + 1} / {POSTERS.length}</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => step(-1)} className="min-h-[44px] px-4 font-bold underline-offset-4 hover:underline">이전</button>
+                  <button type="button" onClick={() => setOpen(null)} className="min-h-[44px] px-4 font-bold underline-offset-4 hover:underline">닫기</button>
+                  <button type="button" onClick={() => step(1)} className="min-h-[44px] px-4 font-bold underline-offset-4 hover:underline">다음</button>
+                </div>
+              </React.Fragment>
+            )}
+          </Modal>
+        </Section>
+      );
+    }
+
+    function Footer() {
+      return (
+        <footer>
+          <div className="bg-signal px-4 py-16 text-white sm:px-8 lg:py-20">
+            <div className="mx-auto max-w-[1200px]">
+              <p className="font-title text-4xl leading-tight sm:text-6xl">도구는 죄가 없다.<br />그걸 쥔 손이 문제다.</p>
+              <p className="mt-5 text-[17px] font-medium">AI가 시험장까지 들어온 2026년 상반기를 돌아보며</p>
+            </div>
+          </div>
+          <div className="on-navy bg-navy px-4 py-8 text-[15px] text-white/85 sm:px-8">
+            <div className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-x-8 gap-y-3">
+              <p>장면 이미지와 포스터는 AI로 만들었으며, 등장인물과 사건은 모두 허구입니다.</p>
+              <a href="#top" className="font-bold text-white underline underline-offset-4">맨 위로</a>
+            </div>
+          </div>
+        </footer>
+      );
+    }
+
+    // ========================================
+    // 🚀 App
+    // ========================================
+    function App() {
+      return (
+        <React.Fragment>
+          <Header />
+          <main>
+            <Hero />
+            <Posters />
+            <Characters />
+            <Episodes />
+          </main>
+          <Footer />
+        </React.Fragment>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
