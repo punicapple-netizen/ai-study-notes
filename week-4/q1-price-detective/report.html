@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가격 탐정 리포트 — 2026-12-24</title>
+<style>
+  :root { --ink:#1d1d1f; --sub:#6e6e73; --line:#e5e5ea; --bg:#fafaf7;
+          --buy:#1f7a4d; --buy-bg:#e6f4ec; --wait:#a15c00; --wait-bg:#fdf1de; --alt:#2f4fa8; --alt-bg:#e8edfa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, "Apple SD Gothic Neo", "Pretendard", sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  main { max-width:1040px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:30px; margin:0 0 6px; letter-spacing:-0.5px; }
+  .meta { color:var(--sub); font-size:14px; margin-bottom:28px; }
+  .note { background:#fff; border:1px solid var(--line); border-left:4px solid var(--wait); padding:14px 18px; border-radius:8px; font-size:14px; margin-bottom:36px; }
+  h2 { font-size:20px; margin:44px 0 14px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:14px; }
+  th, td { padding:12px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f2f2ee; font-weight:600; white-space:nowrap; }
+  tr:last-child td { border-bottom:none; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .price { font-weight:700; font-size:15px; }
+  .badge { display:inline-block; padding:4px 12px; border-radius:999px; font-weight:700; font-size:14px; white-space:nowrap; }
+  .buy { color:var(--buy); background:var(--buy-bg); }
+  .wait { color:var(--wait); background:var(--wait-bg); }
+  .alt { color:var(--alt); background:var(--alt-bg); }
+  .cards { display:grid; gap:20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; display:grid; grid-template-columns:260px 1fr; gap:24px; }
+  .card img { width:100%; border-radius:8px; border:1px solid var(--line); }
+  .card h3 { margin:0 0 8px; font-size:18px; }
+  .card ul { margin:8px 0 0; padding-left:18px; }
+  .card li { margin:3px 0; }
+  .pc { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:14px; font-size:14px; }
+  .pc b { display:block; margin-bottom:2px; }
+  .muted { color:var(--sub); font-size:13px; }
+  a { color:var(--alt); }
+  @media (max-width:760px){ .card{grid-template-columns:1fr;} .pc{grid-template-columns:1fr;} table{font-size:13px;} }
+</style>
+</head>
+<body>
+<main>
+  <h1>🕵️ 가격 탐정 리포트</h1>
+  <div class="meta">조사일 2026-12-24 · 쿠팡 + 레고 공식몰 · 바탕 자료: 탐정수첩.md</div>
+
+  <div class="note">
+    <b>네이버쇼핑은 조사하지 못했어요.</b>
+    Playwright로 열면 접속 제한(418) 화면이 떴고, Chrome 확장 프로그램으로는 접근이 허용되지 않았어요.
+    네이버 칸은 지어내지 않고 비워 두었어요.
+    별점은 쿠팡의 만족도 비율로 계산한 평균값이에요.
+  </div>
+
+  <h2>한눈에 비교표</h2>
+  <table>
+    <thead>
+      <tr><th>물건</th><th>쇼핑몰 · 상품</th><th>최종 가격<br><span class="muted">(배송비 포함)</span></th><th>도착 예정</th><th>별점</th><th>리뷰 수</th><th>판단</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td rowspan="2"><b>애플 매직마우스</b></td>
+        <td>쿠팡 · 2024 Magic Mouse USB-C 화이트 (로켓배송)</td>
+        <td class="num price">91,950원</td><td>12/25(금)</td><td class="num">4.8</td><td class="num">1,391</td>
+        <td rowspan="2"><span class="badge buy">지금 사라</span></td>
+      </tr>
+      <tr>
+        <td>쿠팡 · 구형 매직마우스 2 A1657 (미사용 단순개봉)</td>
+        <td class="num">89,000원</td><td>12/30(수)</td><td>–</td><td>–</td>
+      </tr>
+      <tr>
+        <td rowspan="3"><b>레고 가우디 성당</b><br><span class="muted">21065 사그라다 파밀리아</span></td>
+        <td>레고 공식몰 · <b>정품</b></td>
+        <td class="num price">1,099,900원</td><td>구매 가능<br><span class="muted">(도착일 미표시)</span></td><td class="num">4.7</td><td class="num">1</td>
+        <td rowspan="3"><span class="badge wait">기다려라</span></td>
+      </tr>
+      <tr>
+        <td>쿠팡 · 피규어상점 <span class="muted">(레고호환블록)</span></td>
+        <td class="num">299,900원</td><td>1/20</td><td>–</td><td class="num">0</td>
+      </tr>
+      <tr>
+        <td>쿠팡 · 타워테크 <span class="muted">(레고호환블록)</span></td>
+        <td class="num">295,500원</td><td>1/11</td><td>–</td><td class="num">0</td>
+      </tr>
+      <tr>
+        <td rowspan="2"><b>바이레도 블랑쉬 EDP</b><br><span class="muted">(첨부 사진)</span></td>
+        <td>쿠팡 · 메인컴 50ml (병행수입)</td>
+        <td class="num">305,000원</td><td>12/29(화)</td><td class="num" rowspan="2">4.6</td><td class="num" rowspan="2">421</td>
+        <td rowspan="2"><span class="badge alt">다른 걸 사라</span><br><span class="muted">→ 같은 향 100ml</span></td>
+      </tr>
+      <tr>
+        <td>쿠팡 · 메인컴 100ml (병행수입)</td>
+        <td class="num price">270,100원</td><td>12/29(화)</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="muted">네이버쇼핑: 세 물건 모두 조사하지 못함 (접속 차단)</p>
+
+  <h2>물건별 판단과 이유</h2>
+  <div class="cards">
+
+    <div class="card">
+      <img src="screenshots/1_magicmouse_coupang.jpg" alt="쿠팡 매직마우스 상품 화면">
+      <div>
+        <h3>애플 매직마우스 <span class="badge buy">지금 사라</span></h3>
+        <ul>
+          <li>정가 99,000원에서 7% 내린 <b>91,950원</b>이고, 로켓배송이라 <b>내일(12/25)</b> 무료로 받아요.</li>
+          <li>리뷰 1,391개에 별점 약 4.8이라, 많이 팔렸고 평가도 좋아요.</li>
+          <li>구형 '매직마우스 2'(라이트닝)는 89,000원으로 겨우 2,950원 싸요. 새 USB-C 모델을 사는 편이 낫습니다.</li>
+          <li>다만 손목이 약하거나 하루 종일 마우스를 쓴다면 다른 마우스(버티컬 등)를 생각해 보세요.</li>
+        </ul>
+        <div class="pc">
+          <div><b>👍 좋은 점</b>맥과 연결이 안정적임 · 깔끔한 디자인 · USB-C 충전</div>
+          <div><b>👎 아쉬운 점</b>바닥 충전 포트 · 오래 쓰면 손목 피로 · 일반 마우스보다 비쌈</div>
+        </div>
+        <p class="muted"><a href="https://www.coupang.com/vp/products/8443943519">쿠팡 상품 보기</a></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="screenshots/2b_lego_sagrada_legocom.jpg" alt="레고 공식몰 사그라다 파밀리아 화면">
+      <div>
+        <h3>레고 가우디 성당 <span class="badge wait">기다려라</span></h3>
+        <ul>
+          <li>정품(21065, 12,060피스)은 <b>레고 공식몰에만 있고 1,099,900원</b>이에요. 리뷰는 아직 1개뿐인 신제품이에요.</li>
+          <li>쿠팡의 30만 원 안팎 상품은 쿠팡 스스로 <b>'레고호환블록'</b>으로 분류해 둔 카피 제품이에요.
+            <ul>
+              <li>리뷰가 0개예요.</li>
+              <li>"72% 할인"은 정품 가격을 원래 가격처럼 보여 주는 표시예요.</li>
+              <li>마음이 바뀌어도 반품비가 60,000원이에요.</li>
+            </ul>
+          </li>
+          <li>110만 원짜리 물건을 리뷰도 거의 없는데 크리스마스에 서둘러 살 이유는 없어요. 리뷰가 쌓이고 할인 행사(레고 인사이더 포인트·사은품 등)가 나올 때까지 기다리세요.</li>
+          <li><b>호환품은 사지 마세요.</b></li>
+        </ul>
+        <div class="pc">
+          <div><b>👍 좋은 점</b>리뷰가 부족해 3개를 뽑지 못했어요. 페이지에 적힌 장점은 역대 최대 규모, 실제 성당과 같은 조립 순서, 가우디 서거 100주년 기념판이에요.</div>
+          <div><b>👎 아쉬운 점</b>리뷰가 부족해 3개를 뽑지 못했어요. 페이지에서 확인한 단점은 매우 비싼 정품 가격, 정품이 아니고 리뷰가 없는 호환품, 60,000원의 반품비예요.</div>
+        </div>
+        <p class="muted"><a href="https://www.lego.com/ko-kr/product/sagrada-familia-21065">레고 공식몰</a> · <a href="https://www.coupang.com/vp/products/9856350810">쿠팡 호환품①</a> · <a href="https://www.coupang.com/vp/products/9878783232">쿠팡 호환품②</a></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="screenshots/3_byredo_blanche_coupang.jpg" alt="쿠팡 바이레도 블랑쉬 상품 화면">
+      <div>
+        <h3>바이레도 블랑쉬 EDP <span class="badge alt">다른 걸 사라 → 100ml</span></h3>
+        <ul>
+          <li>사진 속 50ml 병은 쿠팡에서 <b>305,000원</b>인데, 같은 판매자의 <b>100ml가 270,100원</b>이에요.</li>
+          <li>용량이 두 배인데 3만5천 원이 싸요. 10ml당 가격으로는 61,000원과 27,010원이라 절반도 안 돼요.</li>
+          <li>그래서 같은 향의 100ml를 사는 게 정답이에요. 다른 쿠팡 판매자의 100ml는 294,500원~387,200원이라 이 가격이 가장 쌌어요.</li>
+          <li>병행수입이라 정품을 걱정하는 리뷰가 있어요. 받으면 바로 일련번호와 포장 상태를 확인하세요.</li>
+          <li>"단 2개 남음"이라고 떠 있지만, 그 문구에 쫓겨 서두를 필요는 없어요.</li>
+        </ul>
+        <div class="pc">
+          <div><b>👍 좋은 점</b>깨끗하고 은은한 비누 향 · 좋은 잔향 · 선물로 반응이 좋음</div>
+          <div><b>👎 아쉬운 점</b>짧은 지속력 · 병행수입이라 정품이 불안함 · 들쭉날쭉한 포장</div>
+        </div>
+        <p class="muted"><a href="https://www.coupang.com/vp/products/7156895792">쿠팡 상품 보기</a></p>
+      </div>
+    </div>
+
+  </div>
+
+  <p class="muted" style="margin-top:40px">
+    가격과 도착일은 2026-12-24에 서울·경기 기준으로 페이지에 표시된 값이라 언제든 바뀔 수 있어요.
+    장바구니·로그인·결제는 하지 않았어요.
+    광고 상품과 판매자 답글은 리뷰 분석에서 뺐어요.
+  </p>
+</main>
+</body>
+</html>
