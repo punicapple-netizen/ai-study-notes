@@ -41,7 +41,7 @@
   }
   .masthead {
     display: grid;
-    grid-template-columns: 210px 1fr 210px;
+    grid-template-columns: 200px minmax(0, 1fr) 200px;
     align-items: center;
     gap: 16px;
     border-top: 4px solid var(--rule);
@@ -67,7 +67,7 @@
   .title .name {
     font-family: "Nanum Myeongjo", serif;
     font-weight: 800;
-    font-size: clamp(30px, 6vw, 64px);
+    font-size: clamp(30px, 5vw, 54px);
     letter-spacing: .06em;
     white-space: nowrap;
     line-height: 1;
