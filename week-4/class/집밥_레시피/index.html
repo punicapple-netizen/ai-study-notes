@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오늘 집밥 | 다섯 가지 레시피</title>
+  <meta name="description" content="죽부터 된장찌개까지, 집에서 만들어 먹는 다섯 가지 레시피">
+  <meta property="og:title" content="오늘 집밥">
+  <meta property="og:description" content="집에서 만들어 먹는 다섯 가지 레시피">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍚</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', 'system-ui', 'sans-serif'] },
+          colors: { gim: '#14261D', danmuji: '#FFD23F', gochu: '#C22F17' },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    body { word-break: keep-all; }
+    dialog::backdrop { background: rgba(20, 38, 29, .7); }
+    html:has(dialog[open]) { overflow: hidden; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body class="bg-white text-gim font-sans antialiased">
+  <div id="root"></div>
+  <noscript>이 페이지를 보려면 자바스크립트를 켜 주세요.</noscript>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ========================================
+    // 📦 레시피 데이터
+    // ========================================
+    const RECIPES = [
+      {
+        id: 'doenjang', name: '차돌박이 된장찌개', when: '저녁', meta: '2인분, 약 25분',
+        image: 'images/doenjang.jpg', alt: '뚝배기에 끓고 있는 차돌박이 된장찌개와 밥 한 공기',
+        intro: '차돌박이 기름이 국물을 고소하게 만들어 줘요.',
+        ingredients: ['차돌박이 150g', '애호박 ½개', '감자 1개', '양파 ½개', '두부 ½모', '청양고추 1~2개', '대파 ½대', '된장 2큰술', '고추장 ½큰술 (선택)', '고춧가루 1작은술', '다진 마늘 1큰술', '쌀뜨물 또는 멸치육수 500ml'],
+        steps: ['감자, 애호박, 양파, 두부는 깍둑썰고 고추와 대파는 어슷썰어요.', '기름 없이 차돌박이를 중불에서 볶다가 다진 마늘을 넣고 30초 더 볶아요.', '된장과 고추장을 넣고 1분 정도 같이 볶아요.', '쌀뜨물을 붓고 감자를 먼저 넣어 5분 끓여요.', '애호박과 양파를 넣고 5분 더 끓여요.', '두부, 고춧가루, 청양고추, 대파를 넣고 2~3분 끓이면 완성이에요.'],
+        tip: '불을 끄고 1~2분 뜸을 들이면 맛이 더 잘 어우러져요.',
+      },
+      {
+        id: 'porridge', name: '달걀 채소죽', when: '아침', meta: '1~2인분, 약 20분',
+        image: 'images/porridge.jpg', alt: '김가루와 파를 올린 따뜻한 달걀 채소죽',
+        intro: '속이 편한 따뜻한 아침 메뉴예요.',
+        ingredients: ['밥 1공기', '물 또는 육수 600ml', '달걀 1~2개', '당근 ¼개', '애호박 ¼개', '양파 ¼개', '참기름 1큰술', '국간장 또는 소금 약간', '다진 파, 김가루, 깨'],
+        steps: ['당근, 애호박, 양파를 잘게 다져요.', '참기름을 두르고 당근과 양파를 1~2분, 애호박을 넣고 1분 더 볶아요.', '밥을 넣고 1분 정도 함께 볶아요.', '물을 붓고 끓어오르면 약불로 줄여 10분 정도 저어가며 끓여요.', '달걀물을 둘러 넣고 30초쯤 두었다가 살살 저어요.', '국간장이나 소금으로 간을 맞춰요.', '그릇에 담고 파, 김가루, 깨를 올려요.'],
+        tip: '전날 밤에 채소를 다져 두면 아침에는 10분이면 끝나요.',
+      },
+      {
+        id: 'avocado', name: '아보카도 닭가슴살 볼', when: '점심', meta: '1인분, 약 15분',
+        image: 'images/avocado.jpg', alt: '닭가슴살과 아보카도, 달걀을 담고 드레싱을 뿌린 볼',
+        intro: '단백질을 약 50g 채우는 든든한 한 그릇이에요.',
+        ingredients: ['닭가슴살 150g', '아보카도 ½개', '삶은 달걀 2개', '무가당 그릭요거트 3큰술', '병아리콩 ½컵', '방울토마토 5~6개', '양파 ¼개', '루꼴라 또는 양상추 한 줌', '레몬즙 1큰술', '소금, 후추, 올리브오일'],
+        steps: ['닭가슴살을 소금, 후추로 간해 굽거나 12분 정도 삶은 뒤 썰어요.', '아보카도 ¼개를 으깨 요거트, 레몬즙, 소금, 후추와 섞어 드레싱을 만들어요.', '남은 아보카도와 달걀, 토마토는 깍둑썰고 양파는 다져요.', '채소를 깔고 닭가슴살, 병아리콩, 달걀, 아보카도를 올려요.', '드레싱과 올리브오일을 둘러 마무리해요.'],
+        tip: '병아리콩을 에어프라이어 180°C에 10분 구우면 바삭한 토핑이 돼요.',
+      },
+      {
+        id: 'gimbap', name: '소고기김밥', when: '도시락', meta: '4줄',
+        image: 'images/gimbap.jpg', alt: '검은 접시에 가지런히 놓인 소고기김밥과 김치',
+        intro: '소고기를 넉넉히 넣어 도시락으로 좋아요.',
+        ingredients: ['밥 약 500g', '김밥김 4장', '소고기 다짐육 200g', '시금치 ½단', '당근 ½개', '계란 3개', '단무지 4줄', '우엉조림 4줄', '맛살 2줄 (선택)', '밥 양념: 참기름 1큰술, 소금 ½작은술, 통깨', '고기 양념: 간장 2큰술, 설탕 1큰술, 다진 마늘 ½큰술, 참기름 ½큰술, 후추'],
+        steps: ['소고기를 양념에 10분 재운 뒤 국물 없이 바짝 볶아요.', '시금치는 30초만 데쳐 물기를 짜고 소금, 참기름, 깨로 무쳐요.', '채 썬 당근은 소금 한 꼬집을 넣고 숨이 죽을 정도로 볶아요.', '계란을 약불에 두툼하게 부쳐 1cm 폭으로 썰어요.', '따뜻한 밥에 참기름, 소금, 깨를 섞고 한 김 식혀요.', '김의 ⅔만 밥을 얇게 펴고 재료를 올려 꾹꾹 눌러 말아요.'],
+        tip: '칼에 참기름을 묻혀 썰면 깔끔하게 잘려요.',
+      },
+      {
+        id: 'tteokbokki', name: '떡볶이', when: '간식', meta: '2인분, 약 20분',
+        image: 'images/tteokbokki.jpg', alt: '빨간 양념에 졸인 떡과 어묵',
+        intro: '고추장 양념에 걸쭉하게 졸여요.',
+        ingredients: ['떡볶이 떡 300g', '어묵 2장', '대파 1대', '양배추 한 줌 (선택)', '삶은 달걀 2개 (선택)', '물 또는 멸치육수 400ml', '고추장 2큰술', '고춧가루 1큰술', '설탕 1.5큰술', '간장 1큰술', '다진 마늘 0.5큰술', '올리고당 또는 물엿 1큰술'],
+        steps: ['떡이 딱딱하면 찬물에 10분 정도 담가 둬요.', '어묵, 대파, 양배추를 먹기 좋게 썰어요.', '고추장부터 올리고당까지 섞어 양념장을 만들어요.', '물이 끓으면 양념장을 풀어요.', '떡과 양배추를 넣고 중불에서 5분간 저어가며 끓여요.', '어묵과 달걀을 넣고 3~4분 더 졸여요.', '대파를 넣고 1분 더 끓인 뒤 불을 꺼요.'],
+        tip: '라면 사리나 치즈를 넣으면 라볶이, 치즈떡볶이로 즐길 수 있어요.',
+      },
+    ];
+
+    // ========================================
+    // 🎨 Design System Components
+    // ========================================
+    const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-gochu';
+
+    function Button({ children, className = '', ...props }) {
+      return (
+        <button type="button" className={`min-h-[48px] rounded-full bg-gim px-6 font-semibold text-white transition-colors hover:bg-gochu ${FOCUS} ${className}`} {...props}>
+          {children}
+        </button>
+      );
+    }
+
+    function Modal({ onClose, labelledBy, children }) {
+      const ref = useRef(null);
+      useEffect(() => { ref.current.showModal(); }, []);
+      return (
+        <dialog
+          ref={ref}
+          aria-labelledby={labelledBy}
+          onClose={onClose}
+          onClick={(e) => e.target === ref.current && ref.current.close()}
+          className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl bg-white p-0 text-gim"
+        >
+          <div>{children(() => ref.current.close())}</div>
+        </dialog>
+      );
+    }
+
+    // ========================================
+    // 🧩 Recipe Components
+    // ========================================
+    function RecipeCard({ recipe, onOpen, className = '' }) {
+      return (
+        <button type="button" onClick={() => onOpen(recipe)} aria-haspopup="dialog" className={`group block w-full rounded-2xl text-left ${FOCUS} ${className}`}>
+          <span className="block aspect-[4/3] overflow-hidden rounded-2xl bg-gim/10">
+            <img src={recipe.image} alt={recipe.alt} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          </span>
+          <span className="mt-4 block text-2xl font-bold tracking-tight group-hover:text-gochu">{recipe.name}</span>
+          <span className="mt-1 block text-gim/75">{recipe.when} 메뉴, {recipe.meta}</span>
+        </button>
+      );
+    }
+
+    function RecipeDetail({ recipe, onClose }) {
+      const [checked, setChecked] = useState([]);
+      const toggle = (item) => setChecked((prev) => prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]);
+
+      return (
+        <Modal onClose={onClose} labelledBy="recipe-title">
+          {(close) => (
+            <React.Fragment>
+              <img src={recipe.image} alt={recipe.alt} className="h-56 w-full object-cover sm:h-80" />
+              <div className="p-6 sm:p-10">
+                <h2 id="recipe-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{recipe.name}</h2>
+                <p className="mt-2 text-lg text-gim/80">{recipe.intro} ({recipe.meta})</p>
+
+                <div className="mt-8 grid gap-10 sm:grid-cols-[2fr_3fr]">
+                  <section>
+                    <h3 className="text-xl font-bold">재료</h3>
+                    <p className="mt-1 text-sm text-gim/75" aria-live="polite">{recipe.ingredients.length}개 중 {checked.length}개 준비했어요</p>
+                    <ul className="mt-3">
+                      {recipe.ingredients.map((item) => (
+                        <li key={item}>
+                          <label className="flex min-h-[40px] cursor-pointer items-start gap-3 py-2">
+                            <input type="checkbox" checked={checked.includes(item)} onChange={() => toggle(item)} className="mt-1 h-4 w-4 shrink-0 accent-gochu" />
+                            <span className={checked.includes(item) ? 'text-gim/60 line-through' : ''}>{item}</span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+
+                  <section>
+                    <h3 className="text-xl font-bold">만드는 법</h3>
+                    <ol className="mt-4 space-y-4">
+                      {recipe.steps.map((step, i) => (
+                        <li key={step} className="flex gap-4 leading-relaxed">
+                          <span className="w-5 shrink-0 text-right font-extrabold text-gochu">{i + 1}</span>
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                </div>
+
+                <p className="mt-8 rounded-xl bg-danmuji px-5 py-4 leading-relaxed"><strong>팁</strong> {recipe.tip}</p>
+                <Button onClick={close} className="mt-8 w-full sm:w-auto">닫기</Button>
+              </div>
+            </React.Fragment>
+          )}
+        </Modal>
+      );
+    }
+
+    // ========================================
+    // 📄 Page Sections
+    // ========================================
+    function Hero({ recipe, onOpen }) {
+      return (
+        <header className="bg-danmuji">
+          <div className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-10 sm:px-8 md:grid-cols-[5fr_6fr] md:gap-12 md:py-16">
+            <div>
+              <h1 className="text-5xl font-extrabold leading-[1.1] tracking-tight sm:text-6xl lg:text-7xl">오늘은<br />집밥 먹자</h1>
+              <p className="mt-5 max-w-sm text-lg leading-relaxed">추운 저녁에는 뜨끈한 {recipe.name}부터 끓여 보세요. {recipe.intro}</p>
+              <Button onClick={() => onOpen(recipe)} aria-haspopup="dialog" className="mt-7">된장찌개 레시피 보기</Button>
+            </div>
+            <img src={recipe.image} alt={recipe.alt} className="aspect-[4/3] w-full rounded-2xl object-cover" />
+          </div>
+        </header>
+      );
+    }
+
+    // ========================================
+    // 🚀 App Component
+    // ========================================
+    function App() {
+      const [selected, setSelected] = useState(null);
+      const [featured, ...others] = RECIPES;
+
+      return (
+        <React.Fragment>
+          <Hero recipe={featured} onOpen={setSelected} />
+          <main className="mx-auto max-w-6xl px-5 py-14 sm:px-8 md:py-20">
+            <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">다른 메뉴도 있어요</h2>
+            <p className="mt-2 text-lg text-gim/80">사진을 누르면 재료와 만드는 법이 나와요.</p>
+            <div className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2">
+              {others.map((r) => <RecipeCard key={r.id} recipe={r} onOpen={setSelected} />)}
+            </div>
+          </main>
+          <footer className="bg-gim text-white">
+            <p className="mx-auto max-w-6xl px-5 py-8 text-sm leading-relaxed sm:px-8">
+              떡볶이 사진은 Hankook12의 <a className="underline underline-offset-4 hover:text-danmuji" href="https://commons.wikimedia.org/wiki/File:Tteokbokki_Bunsik_Korean_food_01.jpg">Wikimedia Commons 사진</a>(CC0)이고, 나머지 사진은 AI로 만든 이미지예요.
+            </p>
+          </footer>
+          {selected && <RecipeDetail key={selected.id} recipe={selected} onClose={() => setSelected(null)} />}
+        </React.Fragment>
+      );
+    }
+
+    // ========================================
+    // Rendering
+    // ========================================
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
