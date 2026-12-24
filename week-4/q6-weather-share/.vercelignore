@@ -1,0 +1,5 @@
+# API 키는 Vercel 환경변수로만 넣는다. .env는 절대 올리지 않는다.
+.env
+.env.*
+node_modules
+screenshots

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#dbeafe">
+  <title>압구정 날씨</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/static/woff2/SUIT.css">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    // 색은 CSS 변수로 연결한다. 값은 지금 날씨(맑음·비·눈)에 따라 바뀐다.
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['SUIT', '"Apple SD Gothic Neo"', '"Malgun Gothic"', 'sans-serif'] },
+          colors: {
+            bg: 'var(--bg)',
+            ink: 'var(--ink)',
+            soft: 'var(--soft)',
+            card: 'var(--card)',
+            accent: 'var(--accent)',
+          },
+        },
+      },
+    };
+  </script>
+  <!-- 모든 CDN은 버전 고정. Babel은 반드시 7.x -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    body { margin: 0; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+    .recolor { transition: background-color .5s, color .5s; }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    .bob { animation: bob 3.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .recolor { transition: none; } .bob { animation: none; } }
+  </style>
+</head>
+<body class="font-sans antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    // ========================================
+    // 🎨 날씨별 색과 캐릭터 그림 (images 폴더의 3장)
+    // ========================================
+    const THEMES = {
+      sunny: { image: '/images/sunny.jpg', alt: '선글라스를 쓴 프렌치불독과 하얀 강아지가 햇살 아래에서 노는 그림',
+        vars: { '--bg': '#dbeafe', '--ink': '#0f2a4a', '--soft': '#3f5f82', '--card': 'rgb(255 255 255 / .72)', '--accent': '#f59e0b' } },
+      rain: { image: '/images/rain.jpg', alt: '노란 우비를 입은 두 강아지가 빨간 우산을 함께 쓴 그림',
+        vars: { '--bg': '#cfd8e3', '--ink': '#1e2b3a', '--soft': '#4a5a6c', '--card': 'rgb(255 255 255 / .68)', '--accent': '#dc2626' } },
+      snow: { image: '/images/snow.jpg', alt: '빨간 털모자와 목도리를 한 두 강아지가 눈밭에서 노는 그림',
+        vars: { '--bg': '#ece9f5', '--ink': '#2a2540', '--soft': '#5d5878', '--card': 'rgb(255 255 255 / .75)', '--accent': '#dc2626' } },
+    };
+
+    const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+    function formatKST(time) {
+      const d = new Date(time + 9 * 3600 * 1000);
+      const h = d.getUTCHours();
+      const m = String(d.getUTCMinutes()).padStart(2, '0');
+      return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEKDAYS[d.getUTCDay()]}) ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${m}`;
+    }
+    const deg = (t) => `${Math.round(t) || 0}°`;
+
+    // ========================================
+    // 📡 API 통신 (키는 서버에만 있다. 화면은 /api/today만 부른다)
+    // ========================================
+    function useToday() {
+      const [state, setState] = useState({ data: null, error: '', loading: true });
+
+      const load = useCallback(async () => {
+        setState((s) => ({ ...s, loading: true, error: '' }));
+        try {
+          const response = await fetch('/api/today');
+          const body = await response.json();
+          if (!body.success) throw new Error(body.message);
+          setState({ data: body.data, error: '', loading: false });
+        } catch (e) {
+          const isNetworkError = e instanceof TypeError || e instanceof SyntaxError;
+          setState((s) => ({ ...s, loading: false, error: isNetworkError ? '날씨 서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.' : e.message }));
+        }
+      }, []);
+
+      useEffect(() => { load(); }, [load]);
+      return { ...state, reload: load };
+    }
+
+    // ========================================
+    // 🧩 화면 조각
+    // ========================================
+    function Card({ children, className = '' }) {
+      return <section className={`rounded-3xl bg-card p-5 shadow-sm backdrop-blur ${className}`}>{children}</section>;
+    }
+
+    function Character({ theme, label }) {
+      return (
+        <div className="relative mx-auto w-full max-w-[320px]">
+          <img src={theme.image} alt={theme.alt} width="640" height="640"
+            className="bob aspect-square w-full rounded-[2rem] object-cover shadow-lg ring-4 ring-white/70" />
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-4 py-1 text-sm font-bold text-ink shadow">
+            {label}
+          </span>
+        </div>
+      );
+    }
+
+    function NowWeather({ data }) {
+      const { current, today } = data;
+      return (
+        <div className="text-center">
+          <p className="text-[5.5rem] font-extrabold leading-none tracking-tight">{deg(current.temp)}</p>
+          <p className="mt-2 text-lg font-semibold">{current.label} · 체감 {deg(current.feels)}</p>
+          <div className="mt-4 flex justify-center gap-3 text-base font-bold">
+            <span className="rounded-full bg-card px-4 py-2"><span className="text-red-500">최고</span> {deg(today.max)}</span>
+            <span className="rounded-full bg-card px-4 py-2"><span className="text-blue-600">최저</span> {deg(today.min)}</span>
+          </div>
+          <p className="mt-3 text-sm text-soft">습도 {current.humidity}% · 바람 {current.wind.toFixed(1)}m/s</p>
+        </div>
+      );
+    }
+
+    function WhatToWear({ outfit, umbrella }) {
+      return (
+        <Card>
+          <h2 className="text-sm font-bold text-soft">「오늘 뭐 입지?」</h2>
+          <p className="mt-2 text-xl font-extrabold leading-snug">👕 {outfit.text}</p>
+          <div className={`mt-4 flex items-start gap-3 rounded-2xl p-4 ${umbrella.need ? 'bg-sky-100' : 'bg-white/60'}`}>
+            <span className="text-3xl leading-none" aria-hidden="true">{umbrella.need ? '☔️' : '🌂'}</span>
+            <div>
+              <p className="font-extrabold">{umbrella.need ? '우산 필요해요' : '우산 필요 없어요'}</p>
+              <p className="mt-0.5 text-sm text-soft">{umbrella.text}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-soft">옷은 내옷장.md의 「기온별로 입을 옷」 표에서 지금 기온으로 골랐어요.</p>
+        </Card>
+      );
+    }
+
+    // ========================================
+    // 📱 앱
+    // ========================================
+    function App() {
+      const { data, error, loading, reload } = useToday();
+      const theme = THEMES[data?.current.character] || THEMES.sunny;
+
+      useEffect(() => {
+        const root = document.documentElement;
+        Object.entries(theme.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+        document.querySelector('meta[name="theme-color"]').content = theme.vars['--bg'];
+      }, [theme]);
+
+      return (
+        <main className="recolor min-h-[100dvh] bg-bg text-ink"
+          style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+          <div className="mx-auto flex max-w-md flex-col gap-6 px-5">
+            <header className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-extrabold">📍 압구정</h1>
+                <p className="text-sm text-soft">{data ? `${formatKST(data.updatedAt)} 기준` : '날씨를 불러오는 중…'}</p>
+              </div>
+              <button onClick={reload} disabled={loading} aria-label="새로고침"
+                className="grid h-11 w-11 place-items-center rounded-full bg-card text-xl shadow-sm active:scale-95 disabled:opacity-50">
+                <span className={loading ? 'animate-spin' : ''}>↻</span>
+              </button>
+            </header>
+
+            {error && (
+              <Card>
+                <p className="font-bold">😢 {error}</p>
+                <button onClick={reload} className="mt-3 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white">다시 시도</button>
+              </Card>
+            )}
+
+            {!data && !error && (
+              <div className="mx-auto aspect-square w-full max-w-[320px] animate-pulse rounded-[2rem] bg-white/50" />
+            )}
+
+            {data && (
+              <>
+                <Character theme={theme} label={data.current.label} />
+                <NowWeather data={data} />
+                <WhatToWear outfit={data.outfit} umbrella={data.umbrella} />
+              </>
+            )}
+
+            <footer className="text-center text-xs text-soft">날씨: OpenWeather · 그림: 사진 속 강아지 캐릭터</footer>
+          </div>
+        </main>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
