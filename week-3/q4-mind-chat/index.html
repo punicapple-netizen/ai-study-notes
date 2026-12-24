@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>곁, 마음 상담</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', 'system-ui', 'sans-serif'] },
+          colors: {
+            wine: { DEFAULT: '#43202F', light: '#5C3343' },
+            rose: { DEFAULT: '#E9B5A3', soft: '#F9E8E1', line: '#E6CFC6' },
+            ink: '#33202A',
+            muted: '#735C66',
+            blue: { DEFAULT: '#1F5280', dark: '#163D61' },
+            danger: '#A8242F',
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.9/babel.min.js"></script>
+  <style>
+    body { word-break: keep-all; overflow-wrap: anywhere; }
+    dialog::backdrop { background: rgb(51 32 42 / 0.6); }
+    .dot { animation: dot 1.2s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: 0.15s; }
+    .dot:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes dot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .dot { animation: none; }
+      .breath { transition: none !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-white font-sans text-ink antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useReducer, useContext, createContext, useId } = React;
+
+    // ========================================
+    // 📅 날짜 도우미
+    // ========================================
+    const DAY = 24 * 60 * 60 * 1000;
+
+    const daysAgo = (days, hour = 21, minute = 0) => {
+      const date = new Date();
+      date.setDate(date.getDate() - days);
+      date.setHours(hour, minute, 0, 0);
+      return date.getTime();
+    };
+
+    const formatTime = (at) => new Date(at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+
+    const formatDay = (at) => {
+      const diff = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY);
+      if (diff === 0) return '오늘';
+      if (diff === 1) return '어제';
+      return new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
+    };
+
+    // ========================================
+    // 💬 기분과 시작 문장
+    // ========================================
+    const MOODS = [
+      { score: 1, label: '힘들어요', color: '#8FA9C4', greeting: '많이 힘든 날이었군요. 여기까지 와주셔서 고마워요. 어떤 일이 있었는지 편한 만큼만 들려주세요.' },
+      { score: 2, label: '가라앉아요', color: '#B5C3D6', greeting: '마음이 가라앉아 있군요. 언제부터 그랬는지, 떠오르는 일이 있는지 들려주실래요?' },
+      { score: 3, label: '그저 그래요', color: '#EAD9B0', greeting: '그저 그런 날도 있지요. 오늘 하루 중에 기억에 남는 순간이 있었나요?' },
+      { score: 4, label: '괜찮아요', color: '#F3C76B', greeting: '괜찮은 하루였다니 다행이에요. 오늘은 어떤 이야기를 나눠볼까요?' },
+      { score: 5, label: '좋아요', color: '#F2A65E', greeting: '좋은 하루였군요! 무엇이 오늘을 좋게 만들었는지 궁금해요.' },
+    ];
+    const DEFAULT_GREETING = '안녕하세요. 오늘은 어떤 이야기를 하고 싶으세요? 정리되지 않은 말이어도 괜찮아요.';
+
+    const STARTERS = [
+      { label: '자꾸 불안해요', text: '요즘 별일이 없는데도 자꾸 불안해요.' },
+      { label: '잠이 안 와요', text: '밤에 누워도 잠이 잘 안 와요.' },
+      { label: '사람 때문에 지쳐요', text: '주변 사람과의 관계 때문에 지쳐요.' },
+      { label: '아무것도 하기 싫어요', text: '요즘 무기력해서 아무것도 하기 싫어요.' },
+    ];
+
+    // ========================================
+    // 🚨 위기 표현 (AI 답변을 기다리지 않고 화면에서 바로 안내한다)
+    // ========================================
+    // '혼자 해'처럼 다른 말에 섞인 '자해'는 걸리지 않도록 단어 첫머리에서만 찾는다
+    const CRISIS_PATTERN = /자살|(^|\s)자해|죽고\s*싶|죽어\s*버리|사라지고\s*싶|살기\s*싫|살고\s*싶지\s*않|삶을\s*끝|다\s*끝내고\s*싶|뛰어내리|목숨을\s*끊/;
+    const CRISIS_FIRST = {
+      text: '그만큼 힘드셨군요. 말해주셔서 고마워요. 지금은 저보다 사람과 바로 이야기하는 것이 더 안전해요. 아래 번호는 24시간 연결돼요. 지금 안전한 곳에 계신가요?',
+      hotline: true,
+      suggestions: ['지금은 안전해요', '위험할 것 같아요'],
+    };
+    const CRISIS_DANGER = {
+      text: '지금 바로 119나 109에 전화해 주세요. 위험한 물건이 있다면 멀리 두고, 가까운 사람에게 함께 있어달라고 말해주세요.',
+      hotline: true,
+    };
+    const isCrisis = (text) => CRISIS_PATTERN.test(text);
+
+    // 바로 보여줄 안내가 있으면 돌려주고, 없으면 AI에게 맡긴다
+    function crisisReply(chat, text) {
+      if (chat.crisis && /위험|안전하지/.test(text)) return CRISIS_DANGER;
+      return isCrisis(text) ? CRISIS_FIRST : null;
+    }
+
+    // ========================================
+    // 📡 API
+    // ========================================
+    const API_BASE_URL = '/api';
+    const MAX_HISTORY = 30;
+
+    async function requestReply(messages) {
+      let body;
+      try {
+        const response = await fetch(`${API_BASE_URL}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: messages.slice(-MAX_HISTORY).map(({ role, text }) => ({ role, text })) }),
+        });
+        body = await response.json();
+      } catch (e) {
+        throw new Error('서버에 연결하지 못했어요. 터미널에서 node server.js가 켜져 있는지 확인해 주세요.');
+      }
+      if (!body.success) throw new Error(body.message);
+      const { crisis, ...reply } = body.data;
+      return { ...reply, hotline: crisis };
+    }
+
+    // ========================================
+    // 🧠 상태 관리
+    // ========================================
+    const INITIAL_STATE = {
+      chats: [],
+      // 예시 기록. 13일 전부터 어제까지. null은 기록하지 않은 날
+      moods: [2, 3, 3, null, 2, 1, 2, 3, 4, null, 3, 4, 3].map((score, i) => ({ day: daysAgo(13 - i, 0), score })),
+      today: null,
+    };
+
+    const StoreContext = createContext(null);
+    const useStore = () => useContext(StoreContext);
+
+    const updateChat = (state, chatId, update) => ({
+      ...state,
+      chats: state.chats.map((chat) => (chat.id === chatId ? { ...chat, ...update(chat) } : chat)),
+    });
+
+    function reducer(state, action) {
+      switch (action.type) {
+        case 'mood':
+          return { ...state, today: action.score };
+        case 'create':
+          return { ...state, chats: [action.chat, ...state.chats] };
+        case 'delete':
+          return { ...state, chats: state.chats.filter((chat) => chat.id !== action.chatId) };
+        case 'send':
+          return updateChat(state, action.chatId, (chat) => ({
+            pending: true,
+            error: null,
+            title: chat.title || action.message.text,
+            messages: [...chat.messages, action.message],
+          }));
+        case 'retry':
+          return updateChat(state, action.chatId, () => ({ pending: true, error: null }));
+        case 'reply':
+          return updateChat(state, action.chatId, (chat) => ({
+            pending: false,
+            crisis: chat.crisis || Boolean(action.message.hotline),
+            messages: [...chat.messages, action.message],
+          }));
+        case 'fail':
+          return updateChat(state, action.chatId, () => ({ pending: false, error: action.error }));
+        default:
+          return state;
+      }
+    }
+
+    let lastId = 0;
+    const newId = () => `${Date.now()}-${++lastId}`;
+
+    function StoreProvider({ children }) {
+      const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
+
+      const reply = (chatId, message) => dispatch({ type: 'reply', chatId, message: { ...message, id: newId(), role: 'ai', at: Date.now() } });
+
+      const askAI = (chatId, messages) => requestReply(messages)
+        .then((message) => reply(chatId, message))
+        .catch((error) => dispatch({ type: 'fail', chatId, error: error.message }));
+
+      const send = (chat, text) => {
+        const message = { id: newId(), role: 'user', text, at: Date.now() };
+        dispatch({ type: 'send', chatId: chat.id, message });
+        const urgent = crisisReply(chat, text);
+        if (urgent) reply(chat.id, urgent);
+        else askAI(chat.id, [...chat.messages, message]);
+      };
+
+      const retry = (chat) => {
+        dispatch({ type: 'retry', chatId: chat.id });
+        askAI(chat.id, chat.messages);
+      };
+
+      const startChat = (text) => {
+        const mood = MOODS.find((m) => m.score === state.today);
+        const greeting = { id: newId(), role: 'ai', at: Date.now(), text: mood ? mood.greeting : DEFAULT_GREETING };
+        const chat = { id: newId(), title: '', crisis: false, pending: false, error: null, messages: text ? [] : [greeting] };
+        dispatch({ type: 'create', chat });
+        if (text) send(chat, text);
+        return chat.id;
+      };
+
+      const value = {
+        ...state,
+        send,
+        retry,
+        startChat,
+        setMood: (score) => dispatch({ type: 'mood', score }),
+        deleteChat: (chatId) => dispatch({ type: 'delete', chatId }),
+      };
+      return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+    }
+
+    // ========================================
+    // 🎨 Design System Components
+    // ========================================
+    const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2';
+
+    const BUTTON_VARIANTS = {
+      primary: 'bg-blue text-white font-semibold hover:bg-blue-dark disabled:bg-rose-line disabled:text-muted',
+      secondary: 'border border-rose-line bg-white text-ink hover:border-blue',
+      danger: 'bg-danger text-white font-semibold hover:opacity-90',
+      ghost: 'text-muted hover:bg-rose-soft hover:text-ink',
+    };
+
+    function Button({ variant = 'primary', className = '', ...props }) {
+      return (
+        <button
+          type="button"
+          className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 transition-colors disabled:cursor-not-allowed ${BUTTON_VARIANTS[variant]} ${FOCUS} ${className}`}
+          {...props}
+        />
+      );
+    }
+
+    function Modal({ title, onClose, children }) {
+      const ref = useRef(null);
+      useEffect(() => { ref.current.showModal(); }, []);
+      return (
+        <dialog
+          ref={ref}
+          aria-label={title}
+          onClose={onClose}
+          onClick={(e) => { if (e.target === ref.current) onClose(); }}
+          className="w-[calc(100%-32px)] max-w-sm rounded-2xl p-0 text-ink"
+        >
+          <div className="p-6">
+            <h2 className="text-xl font-bold">{title}</h2>
+            {children}
+          </div>
+        </dialog>
+      );
+    }
+
+    const ICONS = {
+      home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+      record: 'M4 19h16M6 15l4-5 4 3 5-7',
+      help: 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z',
+      back: 'M15 5l-7 7 7 7',
+      send: 'M12 20V5M6 11l6-6 6 6',
+      trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+      breath: 'M3 9h11a3 3 0 10-3-3M3 13h15a3 3 0 11-3 3M3 17h7',
+    };
+
+    function Icon({ name, className = 'h-5 w-5' }) {
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className={`flex-none ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d={ICONS[name]} />
+        </svg>
+      );
+    }
+
+    function MoodFace({ score, className = 'h-12 w-12' }) {
+      const bend = (score - 3) * 4; // 입꼬리: 음수면 처지고 양수면 올라간다
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={`flex-none ${className}`}>
+          <circle cx="24" cy="24" r="23" fill={MOODS[score - 1].color} />
+          <circle cx="16.5" cy="20" r="2.4" fill="#33202A" />
+          <circle cx="31.5" cy="20" r="2.4" fill="#33202A" />
+          <path d={`M15 ${31 - bend / 3}Q24 ${31 + bend} 33 ${31 - bend / 3}`} fill="none" stroke="#33202A" strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      );
+    }
+
+    function MessageInput({ id, value, onChange, onSubmit, placeholder, rows = 1, className = '' }) {
+      return (
+        <textarea
+          id={id}
+          rows={rows}
+          value={value}
+          maxLength={1000}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            // 한글 조합 중 Enter는 글자 확정이므로 보내지 않는다
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onSubmit();
+            }
+          }}
+          className={`block w-full resize-none bg-transparent text-base leading-relaxed placeholder:text-muted focus:outline-none ${className}`}
+        />
+      );
+    }
+
+    // ========================================
+    // 🔀 Router Components
+    // ========================================
+    const RouterContext = createContext(null);
+    const ParamsContext = createContext({});
+    const useRouter = () => useContext(RouterContext);
+    const useParams = () => useContext(ParamsContext);
+    const currentPath = () => window.location.hash.slice(1) || '/';
+
+    function matchRoute(pattern, path) {
+      const a = pattern.split('/');
+      const b = path.split('/');
+      if (a.length !== b.length) return null;
+      const params = {};
+      const matched = a.every((part, i) => {
+        if (!part.startsWith(':')) return part === b[i];
+        params[part.slice(1)] = b[i];
+        return true;
+      });
+      return matched ? params : null;
+    }
+
+    function Router({ children }) {
+      const [path, setPath] = useState(currentPath);
+      useEffect(() => {
+        const update = () => setPath(currentPath());
+        window.addEventListener('hashchange', update);
+        return () => window.removeEventListener('hashchange', update);
+      }, []);
+      const navigate = (to) => { window.location.hash = to; };
+      return <RouterContext.Provider value={{ path, navigate }}>{children}</RouterContext.Provider>;
+    }
+
+    const Route = () => null;
+
+    function Routes({ children, fallback }) {
+      const { path } = useRouter();
+      for (const { props } of React.Children.toArray(children)) {
+        const params = matchRoute(props.path, path);
+        if (params) return <ParamsContext.Provider value={params}>{props.element}</ParamsContext.Provider>;
+      }
+      return fallback;
+    }
+
+    function Link({ to, className = '', ...props }) {
+      const { path } = useRouter();
+      return <a href={`#${to}`} aria-current={path === to ? 'page' : undefined} className={`${FOCUS} ${className}`} {...props} />;
+    }
+
+    // ========================================
+    // 🧩 Common/Layout Components
+    // ========================================
+    const NAV = [
+      { to: '/', label: '홈', icon: 'home' },
+      { to: '/record', label: '마음 기록', icon: 'record' },
+      { to: '/help', label: '도움받기', icon: 'help' },
+    ];
+
+    function Sidebar() {
+      const { chats } = useStore();
+      const item = 'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[#F3DDD5] transition-colors hover:bg-wine-light aria-[current=page]:bg-rose aria-[current=page]:font-semibold aria-[current=page]:text-ink';
+      return (
+        <aside className="hidden w-64 flex-none flex-col bg-wine p-4 md:flex">
+          <Link to="/" className="rounded-lg px-3 py-2 text-2xl font-bold text-white">곁</Link>
+          <nav aria-label="주 메뉴" className="mt-4 space-y-1">
+            {NAV.map(({ to, label, icon }) => (
+              <Link key={to} to={to} className={item}><Icon name={icon} />{label}</Link>
+            ))}
+          </nav>
+          <h2 className="mt-8 px-3 text-sm text-[#D9B9AF]">지난 대화</h2>
+          <nav aria-label="지난 대화" className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto p-0.5">
+            {chats.length === 0 && <p className="px-3 text-sm text-[#D9B9AF]">아직 나눈 대화가 없어요.</p>}
+            {chats.map((chat) => (
+              <Link key={chat.id} to={`/chat/${chat.id}`} className={item}>
+                <span className="truncate">{chat.title || '새 대화'}</span>
+              </Link>
+            ))}
+          </nav>
+        </aside>
+      );
+    }
+
+    function TabBar() {
+      return (
+        <nav aria-label="주 메뉴" className="grid flex-none grid-cols-3 border-t border-rose-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+          {NAV.map(({ to, label, icon }) => (
+            <Link key={to} to={to} className="flex min-h-[56px] flex-col items-center justify-center gap-1 text-[13px] text-muted aria-[current=page]:font-semibold aria-[current=page]:text-blue">
+              <Icon name={icon} />{label}
+            </Link>
+          ))}
+        </nav>
+      );
+    }
+
+    function Layout({ children }) {
+      const { path } = useRouter();
+      const inChat = path.startsWith('/chat/');
+      return (
+        <div className="flex h-[100dvh]">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main key={path} className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+            {!inChat && <TabBar />}
+          </div>
+        </div>
+      );
+    }
+
+    const HOTLINES = [
+      { number: '109', name: '자살예방 상담전화', detail: '죽고 싶은 마음이 들거나 그런 사람이 곁에 있을 때. 24시간' },
+      { number: '1577-0199', name: '정신건강 위기상담전화', detail: '마음이 힘들어 전문가와 이야기하고 싶을 때. 24시간' },
+      { number: '1388', name: '청소년 상담전화', detail: '청소년과 보호자를 위한 상담. 24시간' },
+      { number: '119', name: '응급 신고', detail: '지금 몸이 위험하거나 다쳤을 때. 24시간' },
+    ];
+
+    function CallLink({ number, name }) {
+      return (
+        <a href={`tel:${number}`} className={`flex min-h-[48px] items-center justify-between gap-3 rounded-xl bg-danger px-4 text-white hover:opacity-90 ${FOCUS}`}>
+          <span>{name}</span><strong className="whitespace-nowrap text-lg">{number}</strong>
+        </a>
+      );
+    }
+
+    // 방 안의 의자 두 개. 왼쪽 벽은 제목 자리로 비워 둔다
+    function Chair({ x, flip, color, shade, light }) {
+      return (
+        <g transform={`translate(${x} 0) scale(${flip ? -1 : 1} 1)`}>
+          <ellipse cx="72" cy="333" rx="92" ry="8" fill="#8A4A48" opacity=".45" />
+          <path d="M22 300l-7 32M122 300l9 32" stroke="#43202F" strokeWidth="7" strokeLinecap="round" />
+          <path d="M4 168C2 140 22 130 42 134s30 18 32 44l8 82H20z" fill={color} />
+          <path d="M4 168C2 140 22 130 42 134c-16 4-20 20-18 42l10 84H20z" fill={shade} />
+          <path d="M18 246h112q14 0 14 16v30q0 14-14 14H26q-14 0-14-14z" fill={color} />
+          <path d="M12 280h132v12q0 14-14 14H26q-14 0-14-14z" fill={shade} />
+          <path d="M44 234h84q14 0 14 12t-14 12H44z" fill={light} />
+          <path d="M14 222q0-14 16-14h62q14 0 14 13t-14 13H42v34H14z" fill={color} />
+          <path d="M30 208h62q10 0 13 8H22q2-8 8-8z" fill={light} />
+        </g>
+      );
+    }
+
+    function RoomPicture({ className }) {
+      const skyId = useId(); // 화면 크기별로 두 번 그리므로 id가 겹치지 않게 한다
+      return (
+        <svg viewBox="0 0 1000 360" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" className={className}>
+          <defs>
+            <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#7FB2D6" /><stop offset="1" stopColor="#FBE3C0" />
+            </linearGradient>
+          </defs>
+          <rect width="1000" height="360" fill="#E9B5A3" />
+          <rect y="296" width="1000" height="64" fill="#B96F62" />
+          <rect y="288" width="1000" height="8" fill="#F5D5C8" />
+          <path d="M470 360l150-64h190l-70 64z" fill="#D48E7C" />
+          {/* 창문 */}
+          <rect x="640" y="26" width="196" height="176" rx="4" fill="#FFF6EF" />
+          <rect x="650" y="36" width="176" height="156" fill={`url(#${skyId})`} />
+          <circle cx="780" cy="128" r="22" fill="#FFF3D2" />
+          <path d="M650 160q42-34 88-10t88-12v54H650z" fill="#6E93AE" />
+          <path d="M650 178q50-22 96-6t80-8v28H650z" fill="#3F6786" />
+          <path d="M738 36v156M650 108h176" stroke="#FFF6EF" strokeWidth="7" />
+          <rect x="630" y="200" width="216" height="10" rx="3" fill="#FFF6EF" />
+          <path d="M630 210h216l-8 7H638z" fill="#CF9684" />
+          <path d="M624 18h44c2 70-6 130-30 186h-14z" fill="#F9E8E1" />
+          <path d="M640 18h10c0 70-6 130-22 186h-4z" fill="#E6C6BA" />
+          <path d="M852 18h-44c-2 70 6 130 30 186h14z" fill="#F9E8E1" />
+          <path d="M852 18h-12c0 70 2 130 8 186h4z" fill="#E6C6BA" />
+          {/* 의자와 탁자 */}
+          <Chair x={528} color="#1F5280" shade="#163D61" light="#3F78A8" />
+          <Chair x={956} flip color="#F0C05E" shade="#CF9638" light="#F9DB93" />
+          <ellipse cx="742" cy="334" rx="48" ry="6" fill="#8A4A48" opacity=".45" />
+          <path d="M742 262v66M718 332h48" stroke="#43202F" strokeWidth="7" strokeLinecap="round" />
+          <ellipse cx="742" cy="260" rx="56" ry="9" fill="#43202F" />
+          <ellipse cx="742" cy="256" rx="56" ry="9" fill="#70404F" />
+          <path d="M712 234h24v12q0 9-12 9t-12-9z" fill="#FFF6EF" /><path d="M736 238q9 0 9 6t-10 6" fill="none" stroke="#FFF6EF" strokeWidth="3" />
+          <path d="M756 236h22v10q0 9-11 9t-11-9z" fill="#A8242F" />
+          <path d="M722 226q-5-7 0-13t0-12M766 228q-5-7 0-13t0-11" fill="none" stroke="#FFF6EF" strokeWidth="2.5" strokeLinecap="round" opacity=".8" />
+        </svg>
+      );
+    }
+
+    const BREATH_STEPS = [
+      { label: '들이쉬세요', seconds: 4, scale: 1 },
+      { label: '머무르세요', seconds: 4, scale: 1 },
+      { label: '내쉬세요', seconds: 6, scale: 0.55 },
+    ];
+    const BREATH_CYCLE = 14;
+    const BREATH_ROUNDS = 4;
+
+    function BreathingModal({ onClose }) {
+      const [elapsed, setElapsed] = useState(-1); // -1이면 시작 전
+      const running = elapsed >= 0 && elapsed < BREATH_CYCLE * BREATH_ROUNDS;
+
+      useEffect(() => {
+        if (!running) return undefined;
+        const timer = setTimeout(() => setElapsed((n) => n + 1), 1000);
+        return () => clearTimeout(timer);
+      }, [elapsed, running]);
+
+      let second = Math.max(elapsed, 0) % BREATH_CYCLE;
+      let step = BREATH_STEPS[0];
+      for (step of BREATH_STEPS) {
+        if (second < step.seconds) break;
+        second -= step.seconds;
+      }
+      const done = elapsed >= BREATH_CYCLE * BREATH_ROUNDS;
+      const label = running ? step.label : done ? '잘하셨어요' : '준비되면 시작하세요';
+
+      return (
+        <Modal title="1분 숨 고르기" onClose={onClose}>
+          <p className="mt-1 text-muted">원이 커지면 들이쉬고 작아지면 내쉬세요. 어지러우면 멈춰도 괜찮아요.</p>
+          <div className="relative mx-auto my-6 flex h-56 w-56 items-center justify-center">
+            <div
+              className="breath absolute inset-0 rounded-full bg-rose"
+              style={{ transform: `scale(${running ? step.scale : 0.55})`, transition: `transform ${running ? step.seconds : 1}s ease-in-out` }}
+            />
+            <div className="relative text-center">
+              <p aria-live="polite" className="text-lg font-semibold">{label}</p>
+              {running && <p aria-hidden="true" className="text-3xl font-bold">{step.seconds - second}</p>}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={onClose}>닫기</Button>
+            <Button onClick={() => setElapsed(running ? -1 : 0)}>{running ? '멈추기' : done ? '한 번 더' : '시작'}</Button>
+          </div>
+        </Modal>
+      );
+    }
+
+    // ========================================
+    // 📄 Page: 홈
+    // ========================================
+    function HomePage() {
+      const { today, setMood, startChat } = useStore();
+      const { navigate } = useRouter();
+      const [text, setText] = useState('');
+      const start = (message) => navigate(`/chat/${startChat(message.trim())}`);
+
+      return (
+        <div>
+          <header className="relative bg-rose md:h-[min(44vh,380px)]">
+            <RoomPicture className="hidden md:absolute md:inset-0 md:block md:h-full md:w-full" />
+            <div className="relative px-5 pb-3 pt-7 md:max-w-[52%] md:px-10 md:pt-12">
+              <h1 className="text-[34px] font-bold leading-[1.15] lg:text-[44px]">오늘 마음은<br />어떠세요?</h1>
+              <p className="mt-3 max-w-[18rem] text-[17px]">잘 정리된 말이 아니어도 괜찮아요. 떠오르는 대로 들려주세요.</p>
+            </div>
+            <RoomPicture className="block h-44 w-full md:hidden" />
+          </header>
+
+          <div className="mx-auto max-w-3xl px-5 py-7 md:px-10">
+            <fieldset>
+              <legend className="font-semibold">지금 기분에 가까운 얼굴을 골라주세요</legend>
+              <div className="mt-3 grid grid-cols-5 gap-1 sm:gap-3">
+                {MOODS.map(({ score, label }) => (
+                  <label key={score} className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-transparent py-3 text-center text-[13px] leading-tight hover:bg-rose-soft has-[:checked]:border-blue has-[:checked]:bg-rose-soft has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue sm:text-sm">
+                    <input type="radio" name="mood" value={score} checked={today === score} onChange={() => setMood(score)} className="sr-only" />
+                    <MoodFace score={score} className="h-11 w-11 sm:h-14 sm:w-14" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <form className="mt-6" onSubmit={(e) => { e.preventDefault(); start(text); }}>
+              <label htmlFor="first-message" className="font-semibold">하고 싶은 이야기</label>
+              <div className="mt-3 rounded-2xl border-2 border-rose-line p-4 focus-within:border-blue">
+                <MessageInput id="first-message" rows={2} value={text} onChange={setText} onSubmit={() => start(text)} placeholder="예: 요즘 이유 없이 마음이 무거워요" />
+                <div className="mt-2 flex justify-end">
+                  <Button type="submit">{text.trim() ? '이야기 시작하기' : '인사부터 나누기'}</Button>
+                </div>
+              </div>
+            </form>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {STARTERS.map((starter) => (
+                <Button key={starter.label} variant="secondary" onClick={() => start(starter.text)}>{starter.label}</Button>
+              ))}
+            </div>
+
+            <p className="mt-7 text-sm leading-relaxed text-muted">
+              곁은 사람이 아닌 AI이고 진단이나 치료를 대신하지 않아요. 나눈 이야기는 답변을 만들기 위해 외부 AI 서비스(fal.ai)로 전송되니 이름이나 연락처는 적지 말아 주세요. 급하게 도움이 필요하면{' '}
+              <Link to="/help" className="rounded font-semibold text-blue underline underline-offset-4">상담 전화</Link>로 연락해 주세요.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // ========================================
+    // 📄 Page: 대화
+    // ========================================
+    function Message({ message, onBreathe }) {
+      const mine = message.role === 'user';
+      return (
+        <li className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+          <div className={`max-w-[85%] space-y-3 rounded-2xl px-4 py-3 text-[17px] leading-relaxed sm:max-w-[75%] ${mine ? 'rounded-br-md bg-blue text-white' : 'rounded-bl-md bg-rose-soft'}`}>
+            <p className="whitespace-pre-wrap"><span className="sr-only">{mine ? '나: ' : '곁: '}</span>{message.text}</p>
+            {message.breathing && <Button variant="secondary" onClick={onBreathe}><Icon name="breath" />1분 숨 고르기</Button>}
+            {message.hotline && (
+              <div className="space-y-2">
+                <CallLink {...HOTLINES[0]} />
+                <CallLink {...HOTLINES[3]} />
+              </div>
+            )}
+          </div>
+          <time className="mt-1 px-1 text-[13px] text-muted">{formatTime(message.at)}</time>
+        </li>
+      );
+    }
+
+    function ChatPage() {
+      const { id } = useParams();
+      const { chats, send, retry, deleteChat } = useStore();
+      const { navigate } = useRouter();
+      const [text, setText] = useState('');
+      const [modal, setModal] = useState(null);
+      const listRef = useRef(null);
+      const chat = chats.find((c) => c.id === id);
+
+      // 내용 높이가 바뀔 때마다 맨 아래를 보여준다 (Tailwind CDN이 스타일을 늦게 입히는 경우 포함)
+      useEffect(() => {
+        const list = listRef.current;
+        if (!list) return undefined;
+        const observer = new ResizeObserver(() => { list.scrollTop = list.scrollHeight; });
+        observer.observe(list);
+        observer.observe(list.firstElementChild);
+        return () => observer.disconnect();
+      }, []);
+
+      if (!chat) return <NotFoundPage title="대화를 찾을 수 없어요" detail="대화는 저장하지 않아서 새로고침하면 지워져요." />;
+
+      const last = chat.messages[chat.messages.length - 1];
+      const suggestions = !chat.pending && last.role === 'ai' ? last.suggestions || [] : [];
+      const submit = (message) => {
+        if (chat.pending || !message.trim()) return false;
+        send(chat, message.trim());
+        return true;
+      };
+      const submitText = () => { if (submit(text)) setText(''); };
+
+      return (
+        <div className="flex h-full flex-col">
+          <header className="flex flex-none items-center gap-2 border-b border-rose-line px-2 py-2 md:px-6">
+            <Link to="/" aria-label="홈으로" className="flex h-11 w-11 flex-none items-center justify-center rounded-xl md:hidden"><Icon name="back" /></Link>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-semibold">{chat.title || '새 대화'}</h1>
+              <p className="text-[13px] text-muted">AI가 답해요. 틀릴 수 있어요</p>
+            </div>
+            <Button variant="ghost" aria-label="숨 고르기" onClick={() => setModal('breath')}><Icon name="breath" /><span className="hidden sm:inline">숨 고르기</span></Button>
+            <Button variant="ghost" aria-label="대화 지우기" className="!px-3" onClick={() => setModal('delete')}><Icon name="trash" /></Button>
+          </header>
+
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+              <p className="mb-5 text-center text-[13px] text-muted">{formatDay(chat.messages[0].at)}</p>
+              <ol role="log" aria-label="대화 내용" className="space-y-4">
+                {chat.messages.map((message) => <Message key={message.id} message={message} onBreathe={() => setModal('breath')} />)}
+                {chat.pending && (
+                  <li className="flex">
+                    <div role="status" aria-label="답장을 쓰고 있어요" className="flex gap-1.5 rounded-2xl rounded-bl-md bg-rose-soft px-5 py-5">
+                      {[0, 1, 2].map((i) => <span key={i} className="dot h-2 w-2 rounded-full bg-wine" />)}
+                    </div>
+                  </li>
+                )}
+              </ol>
+              {chat.error && (
+                <div role="alert" className="mt-4 max-w-[85%] space-y-3 rounded-2xl border border-danger px-4 py-3 sm:max-w-[75%]">
+                  <p>{chat.error}</p>
+                  <Button variant="secondary" onClick={() => retry(chat)}>다시 시도</Button>
+                  {chat.crisis && <CallLink {...HOTLINES[0]} />}
+                </div>
+              )}
+              {suggestions.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2" aria-label="빠른 답장" role="group">
+                  {suggestions.map((s) => <Button key={s} variant="secondary" onClick={() => submit(s)}>{s}</Button>)}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <form className="flex-none border-t border-rose-line px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:px-6" onSubmit={(e) => { e.preventDefault(); submitText(); }}>
+            <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border-2 border-rose-line py-1.5 pl-4 pr-1.5 focus-within:border-blue">
+              <label htmlFor="message" className="sr-only">메시지</label>
+              <MessageInput id="message" rows={Math.min(5, text.split('\n').length)} value={text} onChange={setText} onSubmit={submitText} placeholder="마음을 적어주세요" className="py-2" />
+              <Button type="submit" aria-label="보내기" disabled={chat.pending || !text.trim()} className="!px-3"><Icon name="send" /></Button>
+            </div>
+          </form>
+
+          {modal === 'breath' && <BreathingModal onClose={() => setModal(null)} />}
+          {modal === 'delete' && (
+            <Modal title="이 대화를 지울까요?" onClose={() => setModal(null)}>
+              <p className="mt-2 text-muted">지운 대화는 되돌릴 수 없어요.</p>
+              <div className="mt-6 grid grid-cols-2 gap-2">
+                <Button variant="secondary" onClick={() => setModal(null)}>그대로 두기</Button>
+                <Button variant="danger" onClick={() => { navigate('/'); deleteChat(chat.id); }}>지우기</Button>
+              </div>
+            </Modal>
+          )}
+        </div>
+      );
+    }
+
+    // ========================================
+    // 📄 Page: 마음 기록
+    // ========================================
+    function RecordPage() {
+      const { moods, today, chats } = useStore();
+      const days = [...moods, { day: daysAgo(0, 0), score: today }];
+      const recorded = days.filter((d) => d.score);
+      const good = recorded.filter((d) => d.score >= 3).length;
+
+      return (
+        <div>
+          <header className="bg-rose px-5 pb-8 pt-8 md:px-10 md:pt-12">
+            <div className="mx-auto max-w-4xl">
+              <h1 className="text-[32px] font-bold leading-[1.15] md:text-[40px]">기록한 {recorded.length}일 중 {good}일은<br />그저 그렇거나 더 나았어요</h1>
+              <p className="mt-3">최근 2주의 기분이에요. 지난 기록은 예시예요.</p>
+              <ol className="mt-7 grid grid-cols-[repeat(14,minmax(0,1fr))] rounded-2xl bg-white px-2 pb-3 pt-4 sm:px-5">
+                {days.map(({ day, score }) => {
+                  const date = new Date(day);
+                  const label = score ? MOODS[score - 1].label : '기록 없음';
+                  return (
+                    <li key={day} className="text-center" title={`${formatDay(day)}, ${label}`}>
+                      <span className="sr-only">{formatDay(day)}, {label}</span>
+                      <div aria-hidden="true" className="relative mx-auto h-44 w-full">
+                        <span className="absolute inset-y-0 left-1/2 w-px bg-rose-line" />
+                        {score && (
+                          <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom: `${(score - 1) * 20}%` }}>
+                            <MoodFace score={score} className="h-[22px] w-[22px] sm:h-9 sm:w-9" />
+                          </span>
+                        )}
+                      </div>
+                      <span aria-hidden="true" className="mt-2 block text-[13px] text-muted">{date.getDate()}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+              {!today && <p className="mt-4">오늘은 아직 비어 있어요. <Link to="/" className="rounded font-semibold underline underline-offset-4">오늘 기분 남기기</Link></p>}
+            </div>
+          </header>
+
+          <section className="px-5 py-8 md:px-10">
+            <div className="mx-auto max-w-4xl">
+            <h2 className="text-xl font-bold">나눈 대화</h2>
+            {chats.length === 0 ? (
+              <p className="mt-3 text-muted">아직 나눈 대화가 없어요. 홈에서 첫 이야기를 시작해 보세요.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-rose-line border-y border-rose-line">
+                {chats.map((chat) => {
+                  const last = chat.messages[chat.messages.length - 1];
+                  return (
+                    <li key={chat.id}>
+                      <Link to={`/chat/${chat.id}`} className="block px-1 py-4 hover:bg-rose-soft">
+                        <span className="flex items-baseline justify-between gap-4">
+                          <span className="truncate font-semibold">{chat.title || '새 대화'}</span>
+                          <span className="flex-none text-sm text-muted">{formatDay(last.at)}</span>
+                        </span>
+                        <span className="mt-1 block truncate text-muted">{last.text}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            </div>
+          </section>
+        </div>
+      );
+    }
+
+    // ========================================
+    // 📄 Page: 도움받기
+    // ========================================
+    function HelpPage() {
+      return (
+        <div>
+          <header className="bg-rose px-5 py-8 md:px-10 md:py-12">
+            <div className="mx-auto max-w-4xl">
+              <h1 className="text-[32px] font-bold leading-[1.15] md:text-[40px]">지금 사람과<br />이야기할 수 있어요</h1>
+              <p className="mt-3 max-w-xl text-[17px]">스스로를 해칠 것 같거나 위험하다고 느껴지면 망설이지 말고 전화해 주세요.</p>
+            </div>
+          </header>
+          <div className="px-5 py-4 md:px-10">
+            <ul className="mx-auto max-w-4xl divide-y divide-rose-line">
+              {HOTLINES.map(({ number, name, detail }) => (
+                <li key={number} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5">
+                  <div>
+                    <h2 className="text-lg font-bold">{name}</h2>
+                    <p className="text-muted">{detail}</p>
+                  </div>
+                  <a href={`tel:${number}`} aria-label={`${name} ${number}로 전화하기`} className={`flex min-h-[52px] w-full items-center justify-center rounded-xl bg-danger px-5 text-xl font-bold text-white hover:opacity-90 sm:w-44 ${FOCUS}`}>{number}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      );
+    }
+
+    function NotFoundPage({ title = '없는 페이지예요', detail = '주소를 다시 확인해 주세요.' }) {
+      return (
+        <div className="flex h-full flex-col items-center justify-center px-5 text-center">
+          <h1 className="text-2xl font-bold">{title}</h1>
+          <p className="mt-2 text-muted">{detail}</p>
+          <Link to="/" className="mt-6 inline-flex min-h-[44px] items-center rounded-xl bg-blue px-5 font-semibold text-white hover:bg-blue-dark">홈으로</Link>
+        </div>
+      );
+    }
+
+    // ========================================
+    // 🚀 App Component
+    // ========================================
+    function App() {
+      return (
+        <StoreProvider>
+          <Router>
+            <Layout>
+              <Routes fallback={<NotFoundPage />}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/chat/:id" element={<ChatPage />} />
+                <Route path="/record" element={<RecordPage />} />
+                <Route path="/help" element={<HelpPage />} />
+              </Routes>
+            </Layout>
+          </Router>
+        </StoreProvider>
+      );
+    }
+
+    // ========================================
+    // Rendering
+    // ========================================
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
